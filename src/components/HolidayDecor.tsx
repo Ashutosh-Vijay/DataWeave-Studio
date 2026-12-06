@@ -7,6 +7,7 @@
  * Holi: silk drapes and bunting, colour thrown on the walls, pots of gulal, a dhol.
  * Halloween: a moon and pumpkin strings, bare branches, a haunted house in the fog.
  * Vampire: velvet drapes, mirrors, a coffin and a castle, rose petals falling.
+ * Thanksgiving: maple garlands, a cornucopia, pumpkins and wheat, the dinner, leaves.
  *
  * The images are the art; the code only places, sizes, flips and varies them
  * to fit the window, and moves them (twinkle, sway, fall, settle). Everything
@@ -19,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeContext';
 import { holidayUrl } from '../assets';
 
-type Variant = 'christmas' | 'newyear' | 'diwali' | 'holi' | 'halloween' | 'vampire';
+type Variant = 'christmas' | 'newyear' | 'diwali' | 'holi' | 'halloween' | 'vampire' | 'thanksgiving';
 
 /** Natural size of each sticker in public/holiday. */
 const SZ = {
@@ -47,6 +48,9 @@ const SZ = {
   // Vampire: velvet, silver and roses
   vpCandles: [347, 400], vpCoffin: [402, 420], vpGoblet: [174, 300], vpRoses: [420, 265], vpPetal: [83, 44],
   vpCastle: [560, 403], vpMirror: [360, 400], vpDrape: [560, 331], vpBook: [260, 259],
+  // Thanksgiving: the harvest
+  tgHorn: [460, 315], tgLantern: [265, 420], tgGarland: [900, 290], tgPumpkins: [440, 288], tgTurkey: [320, 209], tgWheat: [316, 440], tgPie: [280, 204],
+  tgLeafA: [120, 106], tgLeafB: [110, 103], tgLeafC: [110, 94], tgLeafD: [120, 99], tgLeafE: [110, 100],
 } as const;
 type Name = keyof typeof SZ;
 
@@ -133,7 +137,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
 
   const scene = useMemo(() => {
     if (!w || !h) return null;
-    const r = rng(variant === 'christmas' ? 7 : variant === 'newyear' ? 9 : variant === 'diwali' ? 11 : variant === 'holi' ? 13 : variant === 'halloween' ? 15 : 17);
+    const r = rng(variant === 'christmas' ? 7 : variant === 'newyear' ? 9 : variant === 'diwali' ? 11 : variant === 'holi' ? 13 : variant === 'halloween' ? 15 : variant === 'vampire' ? 17 : 19);
     // the vampire's things are dark silver and deep red: on Dusk a crimson rim keeps them off the page
     const blood = isDark ? 'drop-shadow(0 0 6px rgba(255,64,88,.5))' : F.rim;
     const snowy = variant === 'christmas' || variant === 'newyear';
@@ -313,7 +317,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         bat('hwBat', w - gutter * 0.66, 0.3, 104, false, '3.4s', '-1s'); bat('hwBatS', w - gutter * 0.28, 0.43, 58, false, '2.8s', '-2s');
         bat('hwBatS', gutter * 0.62, 0.22, 62, true, '3s', '-0.4s'); bat('hwBat', gutter * 0.52, 0.52, 84, true, '3.8s', '-2.6s');
       }
-    } else {
+    } else if (variant === 'vampire') {
       // ── Vampire, top: velvet drapes on silver chains from edge to edge ──
       if (w >= 900 && room >= 60) {
         const gh = Math.min(room + 18, 150), gw = (gh * SZ.vpDrape[0]) / SZ.vpDrape[1];
@@ -339,6 +343,23 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         bat('hwBat', w - gutter * 0.9, 0.16, 92, false, '3.4s', '-1s'); bat('hwBatS', w - gutter * 0.24, 0.5, 56, false, '2.8s', '-2s');
         bat('hwBatS', gutter * 0.14, 0.52, 58, true, '3s', '-0.4s'); bat('hwBat', gutter * 0.72, 0.15, 80, true, '3.8s', '-2.6s');
       }
+    } else {
+      // ── Thanksgiving, top: maple garlands from edge to edge, the bow in the middle ──
+      if (w >= 900 && room >= 60) {
+        const gh = Math.min(room + 10, 128), gw = (gh * SZ.tgGarland[0]) / SZ.tgGarland[1];
+        const gx = (w - gw) / 2;
+        const sw0 = Math.min(96, room * 0.8) * 3.1;
+        const fill = (from: number, to: number) => {
+          const span = to - from;
+          if (span < 120) return;
+          const n = Math.max(1, Math.round(span / (sw0 * 0.86)));
+          const sw = span / (n * 0.86 + 0.14);
+          for (let i = 0; i < n; i++) pieces.push({ n: 'tgGarland', x: from + i * sw * 0.86, y: -6 + r() * 5, w: sw, flip: i % 2 === 1, fx: F.obj });
+        };
+        fill(-14, gx + 30);
+        fill(gx + gw - 30, w + 14);
+        pieces.push({ n: 'tgGarland', x: gx, y: -gh * 0.06, w: gw, fx: F.obj });
+      }
     }
 
     // ── Bottom: a bank of snow mounds, deep in the corners ──
@@ -355,13 +376,22 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         x += mw * (stepK + r() * 0.3);
       }
     }
+    // Thanksgiving's ground is leaf litter: maple leaves lying along the bottom edge, thicker in the corners
+    if (variant === 'thanksgiving') {
+      const leaves: Name[] = ['tgLeafA', 'tgLeafB', 'tgLeafC', 'tgLeafD', 'tgLeafE'];
+      for (let x = -10; x < w;) {
+        const edge = Math.min(x, w - x) < gutter, sz = (edge ? 30 : 20) + r() * (edge ? 26 : 14);
+        bank.push({ n: leaves[Math.floor(r() * 5)], x, y: h - sz * (0.55 + r() * 0.5), w: sz, flip: r() > 0.5, fx: F.obj });
+        x += sz * (edge ? 0.5 + r() * 0.5 : 1.2 + r() * 1.6);
+      }
+    }
     // Halloween's ground is fog: long wisps laid over each other along the bottom
     if (variant === 'halloween') for (let x = -160 - r() * 120; x < w + 100;) {
       const fw = 560 + r() * 260;
       bank.push({ n: 'hwFog', x, y: h - hOf('hwFog', fw) * (0.78 + r() * 0.2), w: fw, flip: r() > 0.5, fx: F.rim });
       x += fw * (0.5 + r() * 0.2);
     }
-    const glints: Piece[] = Array.from({ length: variant === 'holi' || variant === 'vampire' ? 0 : Math.round(w / 230) }, () => {
+    const glints: Piece[] = Array.from({ length: variant === 'holi' || variant === 'vampire' || variant === 'thanksgiving' ? 0 : Math.round(w / 230) }, () => {
       // fireflies in the gutters
       if (variant === 'halloween') {
         const x = r() * Math.max(60, gutter - 30) + (r() > 0.5 ? w - gutter + 15 : 15);
@@ -436,6 +466,18 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       // right: the castle on its rock, a goblet, the old book, more roses
       if (h > 520) front.push(tag(stand('vpCastle', rx + 4 * k, 216 * k, 8 * k)), tag(stand('vpGoblet', rx - 128 * k, 120 * k, 8 * k)), tag(stand('vpBook', rx + 124 * k, 78 * k, 12 * k)), tag(stand('vpRoses', rx - 8 * k, 78 * k, 26 * k), true));
     }
+    if (variant === 'thanksgiving') {
+      // the dinner on the sill under the card: the turkey and the pie
+      if (top > 80 && w >= 900) front.push(stand('tgTurkey', w / 2 - 96, 74, 6), stand('tgPie', w / 2 + 104, 62, 8));
+      if (gutter > 140) {
+        const k = Math.min(1.15, gutter / 320);
+        const lx = gutter / 2, rx = w - gutter / 2;
+        // left: the candle lantern and the cornucopia spilling out
+        front.push(stand('tgLantern', lx - 112 * k, 196 * k, 4 * k), stand('tgHorn', lx + 42 * k, 150 * k, 10 * k));
+        // right: a sheaf of wheat behind the pumpkins
+        if (h > 520) front.push(stand('tgWheat', rx + 104 * k, 206 * k, 4 * k), stand('tgPumpkins', rx - 44 * k, 142 * k, 10 * k));
+      }
+    }
     if (gutter > 140 && variant === 'christmas') {
       const th = Math.min(340, h * 0.42, (gutter - 24) / 0.76);
       if (th >= 170) front.push(stand('tree', gutter / 2, th, th * 0.06));
@@ -454,7 +496,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
   }, [w, h, top, corner, gutter, variant, F.light, F.snow, F.obj, F.rim, F.shade, isDark]);
 
   // what gives off light: a warm pool behind each, on Dusk only
-  const lamps = scene?.front.filter((p) => p.n === 'slamp' || p.n === 'dwLamp' || p.n === 'dwDiyas' || p.n === 'dwDiyasB' || p.n === 'dwLotus' || p.n === 'hwPumpkin' || p.n === 'hwLantern' || p.n === 'hwBasket' || p.n === 'vpCandles') ?? [];
+  const lamps = scene?.front.filter((p) => p.n === 'slamp' || p.n === 'dwLamp' || p.n === 'dwDiyas' || p.n === 'dwDiyasB' || p.n === 'dwLotus' || p.n === 'hwPumpkin' || p.n === 'hwLantern' || p.n === 'hwBasket' || p.n === 'vpCandles' || p.n === 'tgLantern') ?? [];
   return (
     <div ref={box} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden>
       <style>{CSS}</style>
@@ -509,9 +551,9 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
     const onVis = () => { cancelAnimationFrame(raf); if (!document.hidden && alive) raf = requestAnimationFrame(frame); };
     // On battery (not charging), half the flakes at 15fps.
     const battery = (navigator as Navigator & { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.().then((b) => !b.charging).catch(() => false) ?? Promise.resolve(false);
-    const extra: Name[] = kind === 'newyear' ? ['nyStar', 'nyFlakeGold', 'nyStreamGold', 'nyStreamBlue'] : kind === 'holi' ? ['hlSplat'] : [];
+    const extra: Name[] = kind === 'newyear' ? ['nyStar', 'nyFlakeGold', 'nyStreamGold', 'nyStreamBlue'] : kind === 'holi' ? ['hlSplat'] : kind === 'thanksgiving' ? ['tgLeafD', 'tgLeafE'] : [];
     // Diwali: marigolds and white flowers drift down where snow would
-    const base: Name[] = kind === 'diwali' ? ['dwFlower', 'dwMariY', 'dwMariO'] : kind === 'holi' ? ['hlPetalA', 'hlPetalB', 'hlPetalA'] : kind === 'halloween' ? ['hwLeafB', 'hwLeafA', 'hwLeafC'] : kind === 'vampire' ? ['vpPetal', 'vpPetal', 'vpPetal'] : ['flakeC', 'flakeB', 'flakeA'];
+    const base: Name[] = kind === 'diwali' ? ['dwFlower', 'dwMariY', 'dwMariO'] : kind === 'holi' ? ['hlPetalA', 'hlPetalB', 'hlPetalA'] : kind === 'halloween' ? ['hwLeafB', 'hwLeafA', 'hwLeafC'] : kind === 'vampire' ? ['vpPetal', 'vpPetal', 'vpPetal'] : kind === 'thanksgiving' ? ['tgLeafC', 'tgLeafB', 'tgLeafA'] : ['flakeC', 'flakeB', 'flakeA'];
     Promise.all([load(base[0]), load(base[1]), load(base[2]), battery, ...extra.map(load)]).then(([s0, s1, s2, onBattery, ...gold]) => {
       if (!alive) return;
       const sprites = [s0, s1, s2];
@@ -519,14 +561,14 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
       const frameMs = onBattery ? 66 : 41;
       // [sprite, min size, max size, speed, opacity] per depth
       const depths = [[sprites[0], 6, 10, 16, 0.55], [sprites[1], 11, 15, 26, 0.75], [sprites[2], 17, 23, 40, 0.92]] as const;
-      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : kind === 'holi' ? 0.6 : kind === 'halloween' ? 0.35 : kind === 'vampire' ? 0.4 : 1));
+      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : kind === 'holi' ? 0.6 : kind === 'halloween' ? 0.35 : kind === 'vampire' || kind === 'thanksgiving' ? 0.4 : 1));
       type Fl = { x: number; y: number; d: number; s: number; vy: number; amp: number; f: number; ph: number; rot: number; vr: number; g?: HTMLImageElement };
       const make = (y: number): Fl => {
         const d = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
         const [, s0, s1, v] = depths[d];
         // New Year: about one in five is a gold star or a ribbon streamer, turning faster
         const g = golds.length && Math.random() < 0.2 ? golds[Math.floor(Math.random() * golds.length)] : undefined;
-        return { x: Math.random() * w, y, d, s: g ? 10 + Math.random() * 8 : (s0 + Math.random() * (s1 - s0)) * (kind === 'diwali' ? 1.25 : kind === 'halloween' || kind === 'vampire' ? 1.4 : 1), vy: v * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22,
+        return { x: Math.random() * w, y, d, s: g ? 10 + Math.random() * 8 : (s0 + Math.random() * (s1 - s0)) * (kind === 'diwali' ? 1.25 : kind === 'halloween' || kind === 'vampire' || kind === 'thanksgiving' ? 1.4 : 1), vy: v * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22,
           f: 0.25 + Math.random() * 0.5, ph: Math.random() * 6.3, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * (g ? 2.4 : 0.7), g };
       };
       const flakes = Array.from({ length: count }, () => make(Math.random() * h));

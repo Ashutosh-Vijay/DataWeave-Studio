@@ -98,6 +98,27 @@ describe('currentSeason — the fixed dates', () => {
   });
 });
 
+describe('currentSeason — Thanksgiving', () => {
+  // The fourth Thursday of November: 26 November in 2026, 25 November in 2027.
+  it('covers the day, the evening before and the Friday after', () => {
+    expect(on('2026-11-25')?.id).toBe('thanksgiving');
+    expect(on('2026-11-26')?.id).toBe('thanksgiving');
+    expect(on('2026-11-27')?.id).toBe('thanksgiving');
+    expect(on('2027-11-25')?.id).toBe('thanksgiving');
+  });
+
+  it('stops either side, and moves with the calendar', () => {
+    expect(on('2026-11-24')).toBeNull();
+    expect(on('2026-11-28')).toBeNull();
+    expect(on('2027-11-27')).toBeNull();
+    // 2029: November starts on a Thursday, so the fourth one is the 22nd.
+    expect(on('2029-11-22')?.id).toBe('thanksgiving');
+    // 2028: November starts on a Wednesday, so it is the 23rd; the 30th is the fifth Thursday.
+    expect(on('2028-11-23')?.id).toBe('thanksgiving');
+    expect(on('2028-11-30')).toBeNull();
+  });
+});
+
 describe('the seasons themselves', () => {
   it('every season has a subject, not only weather', () => {
     // The lesson from shipping Christmas as falling snow and no tree.
@@ -115,7 +136,7 @@ describe('the seasons themselves', () => {
       if (s) ids.add(s.id);
     }
     expect(ids).not.toContain('vampire');
-    expect(ids).toEqual(new Set(['newyear', 'holi', 'halloween', 'christmas', 'diwali']));
+    expect(ids).toEqual(new Set(['newyear', 'holi', 'halloween', 'christmas', 'diwali', 'thanksgiving']));
   });
 });
 

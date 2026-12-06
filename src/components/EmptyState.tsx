@@ -48,7 +48,7 @@ export function EmptyState({
   // decoration needs. The card keeps its own clear air.
   const gutter = 'calc(50% - 400px)';
   const snowy = season?.id === 'christmas' || season?.id === 'newyear';
-  const decorated = snowy || season?.id === 'diwali' || season?.id === 'holi' || season?.id === 'halloween' || season?.id === 'vampire';
+  const decorated = snowy || season?.id === 'diwali' || season?.id === 'holi' || season?.id === 'halloween' || season?.id === 'vampire' || season?.id === 'thanksgiving';
   return (
     <div className="flex-1 flex items-center justify-center bg-bg overflow-auto relative">
       {season && (
@@ -61,7 +61,7 @@ export function EmptyState({
           </div>
           {/* Christmas and New Year dress the whole screen: lights above the
               card, pine corners, a drift. HolidayDecor brings its own snow; the gutters keep only New Year's sparks. */}
-          {decorated && <HolidayDecor variant={season.id as 'christmas' | 'newyear' | 'diwali' | 'holi' | 'halloween' | 'vampire'} />}
+          {decorated && <HolidayDecor variant={season.id as 'christmas' | 'newyear' | 'diwali' | 'holi' | 'halloween' | 'vampire' | 'thanksgiving'} />}
         </>
       )}
       <div data-empty-card className="relative text-center max-w-[640px] px-6 py-10">
