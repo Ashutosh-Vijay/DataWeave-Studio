@@ -98,6 +98,18 @@ function seasonalBar(id: string): { style: React.CSSProperties; css: string } | 
         },
         css: '@keyframes candyCane { to { background-position: 44px 0; } }',
       };
+    case 'valentine':
+      // Rose and blush, sliding.
+      return {
+        style: {
+          background:
+            'linear-gradient(90deg, oklch(50% 0.19 12), oklch(66% 0.19 5), oklch(86% 0.08 5), oklch(66% 0.19 5), oklch(50% 0.19 12))',
+          backgroundSize: '200% 100%',
+          animation: 'splashFlow 2s linear infinite',
+          boxShadow: '0 0 10px color-mix(in oklch, oklch(66% 0.19 5) 45%, transparent)',
+        },
+        css: '',
+      };
     case 'cny':
       // Red silk with a run of gold along it.
       return {
