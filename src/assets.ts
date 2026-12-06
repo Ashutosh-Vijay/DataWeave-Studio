@@ -18,3 +18,6 @@ const base =
   import.meta.env.BASE_URL;
 
 export const logoUrl = `${base}logo.svg`;
+
+// Christmas / New Year welcome screen (HolidayDecor). Only fetched in the season.
+export const holidayTreeUrl = `${base}holiday-tree.webp`;
