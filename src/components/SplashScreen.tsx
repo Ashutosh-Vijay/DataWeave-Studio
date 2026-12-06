@@ -98,6 +98,18 @@ function seasonalBar(id: string): { style: React.CSSProperties; css: string } | 
         },
         css: '@keyframes candyCane { to { background-position: 44px 0; } }',
       };
+    case 'cny':
+      // Red silk with a run of gold along it.
+      return {
+        style: {
+          background:
+            'linear-gradient(90deg, oklch(48% 0.2 27), oklch(56% 0.22 28) 40%, oklch(84% 0.15 88) 50%, oklch(56% 0.22 28) 60%, oklch(48% 0.2 27))',
+          backgroundSize: '200% 100%',
+          animation: 'splashFlow 1.6s linear infinite',
+          boxShadow: '0 0 10px color-mix(in oklch, oklch(56% 0.22 28) 50%, transparent)',
+        },
+        css: '',
+      };
     case 'thanksgiving':
       // Autumn leaves turning: russet, orange and gold, sliding.
       return {
