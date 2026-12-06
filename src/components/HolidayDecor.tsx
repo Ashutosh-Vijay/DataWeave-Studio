@@ -11,7 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeContext';
-import { holidayTreeUrl } from '../assets';
+import { holidayUrl } from '../assets';
 
 type Variant = 'christmas' | 'newyear';
 
@@ -56,6 +56,14 @@ const BULBS = [
   { core: '#ffe1dc', mid: '#ff4f45', edge: '#8c1010', halo: '255,76,64', weight: 0.22 },
   { core: '#eaffec', mid: '#62d27c', edge: '#1d6a32', halo: '96,218,124', weight: 0.18 },
 ];
+/** On Paper a glow does nothing (light on light), so the bulbs are more
+ *  saturated and their halo is a soft darker shadow instead. */
+const BULBS_LIGHT = [
+  { core: '#fff3c4', mid: '#ffc63a', edge: '#a06a08', halo: '120,80,10', weight: 0.34 },
+  { core: '#ffe0a0', mid: '#ff9a14', edge: '#8a4a04', halo: '120,60,8', weight: 0.26 },
+  { core: '#ffb3ad', mid: '#e1251c', edge: '#760909', halo: '110,16,16', weight: 0.22 },
+  { core: '#c2f5cd', mid: '#1ea548', edge: '#0b4f22', halo: '16,80,36', weight: 0.18 },
+];
 const pickBulb = (x: number) => { let acc = 0; for (let i = 0; i < BULBS.length; i++) { acc += BULBS[i].weight; if (x < acc) return i; } return 0; };
 
 export function HolidayDecor({ variant }: { variant: Variant }) {
@@ -84,8 +92,8 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
   // Lights hang in the band above the card; with no room, they stay away.
   const sagRoom = top - 34;
   const pal = isDark
-    ? { wire: '#2b2620', star1: '#ffe9a8', star2: '#c8902a', snow1: '#ffffff', snow2: '#cfdcec', snowEdge: 'rgba(0,0,0,0)', shadow: 'rgba(0,0,0,.55)', lip: 'rgba(150,175,210,.35)', drift: ['#ffffff', '#f7f9fd', '#d9e4f1'], driftEdge: 'rgba(0,0,0,0)' }
-    : { wire: '#5a4a3b', star1: '#f6d067', star2: '#a8721a', snow1: '#ffffff', snow2: '#c7d4e4', snowEdge: 'rgba(96,118,150,.55)', shadow: 'rgba(52,72,104,.30)', lip: 'rgba(110,135,170,.32)', drift: ['#ffffff', '#fbfcfe', '#e1e9f3'], driftEdge: 'rgba(118,142,176,.38)' };
+    ? { wire: '#2b2620', star1: '#ffe9a8', star2: '#c8902a', snow1: '#ffffff', snow2: '#cfdcec', snowEdge: 'rgba(0,0,0,0)', shadow: 'rgba(0,0,0,.55)', lip: 'rgba(150,175,210,.35)', drift: ['#e6ecf4', '#d8e1ec', '#a9b8cb'], driftEdge: 'rgba(0,0,0,0)', driftShade: 'rgba(0,0,0,0)', shadowSoft: 'rgba(0,0,0,.5)' }
+    : { wire: '#5a4a3b', star1: '#f6d067', star2: '#a8721a', snow1: '#ffffff', snow2: '#c7d4e4', snowEdge: 'rgba(96,118,150,.55)', shadow: 'rgba(52,72,104,.30)', lip: 'rgba(110,135,170,.32)', drift: ['#ffffff', '#f5f8fc', '#d3deeb'], driftEdge: 'rgba(104,130,166,.5)', driftShade: 'rgba(64,94,136,.32)', shadowSoft: 'rgba(40,62,96,.3)' };
 
   // Festoons, the way lights are really hung: scallops between hanging points
   // along the top, a shallow strand and a deep one from the same points. Each
@@ -123,7 +131,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
 
   const bough = useMemo(() => (corner < 80 ? null : drawBough(variant)), [corner, variant]);
 
-  // The tree (a painted image, public/holiday-tree.webp, 533×700) stands in
+  // The tree (a painted image, public/holiday/tree.webp, 533×700) stands in
   // the bottom-left gutter with its base sunk into the drift. Only where it fits.
   const tree = (() => {
     const th = Math.min(340, h * 0.42, (gutter - 24) / 0.761);
@@ -151,7 +159,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       const x = r() * w;
       return { x, y: h - surf(x) + 3 + r() * Math.max(4, surf(x) - 8), s: 1.6 + r() * 2.2, d: `${4 + r() * 5}s`, l: `-${r() * 9}s` };
     });
-    return { edge, fill: `${edge} L${w},${h} L0,${h} Z`, glints };
+    return { edge, fill: `${edge} L${w},${h} L0,${h} Z`, glints, surf };
   }, [w, h]);
 
   return (
@@ -161,11 +169,11 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       {w > 0 && (
         <svg width={w} height={h} className="absolute inset-0">
           <defs>
-            {BULBS.map((b, i) => (
+            {(isDark ? BULBS : BULBS_LIGHT).map((b, i) => (
               <g key={i}>
                 <radialGradient id={`hd-halo-${i}`}>
-                  <stop offset="0" stopColor={`rgba(${b.halo},${isDark ? 0.8 : 0.6})`} />
-                  <stop offset=".45" stopColor={`rgba(${b.halo},${isDark ? 0.25 : 0.18})`} />
+                  <stop offset="0" stopColor={`rgba(${b.halo},${isDark ? 0.8 : 0.3})`} />
+                  <stop offset=".45" stopColor={`rgba(${b.halo},${isDark ? 0.25 : 0.09})`} />
                   <stop offset="1" stopColor={`rgba(${b.halo},0)`} />
                 </radialGradient>
                 <radialGradient id={`hd-bulb-${i}`} cx=".4" cy=".35">
@@ -192,6 +200,10 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
               <stop offset="0" stopColor="rgba(255,190,96,.18)" />
               <stop offset="1" stopColor="rgba(255,190,96,0)" />
             </radialGradient>
+            <radialGradient id="hd-lanternglow">
+              <stop offset="0" stopColor="rgba(255,184,84,.32)" />
+              <stop offset="1" stopColor="rgba(255,184,84,0)" />
+            </radialGradient>
             <filter id="hd-soft" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="4" /></filter>
           </defs>
 
@@ -206,10 +218,10 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
               ))}
               {s.bulbs.map((b, k) => (
                 <g key={k} className={b.flick ? 'hd-flick' : 'hd-glow'} style={{ ['--d' as string]: b.flick ? `${8 + (k % 5)}s` : b.d, ['--l' as string]: b.l }}>
-                  <circle cx={b.x} cy={b.y + 5} r={b.big ? 16 : 12} fill={`url(#hd-halo-${b.c})`} />
+                  <circle cx={b.x} cy={b.y + (isDark ? 5 : 6.5)} r={isDark ? (b.big ? 16 : 12) : (b.big ? 8 : 6.5)} fill={`url(#hd-halo-${b.c})`} />
                   <g transform={`rotate(${b.a} ${b.x} ${b.y})`}>
                     <rect x={b.x - 1.6} y={b.y - 1} width={3.2} height={3.4} rx={0.6} fill={pal.wire} />
-                    <ellipse cx={b.x} cy={b.y + 5.4} rx={b.big ? 3 : 2.5} ry={b.big ? 4.3 : 3.5} fill={`url(#hd-bulb-${b.c})`} />
+                    <ellipse cx={b.x} cy={b.y + 5.4} rx={b.big ? 3 : 2.5} ry={b.big ? 4.3 : 3.5} fill={`url(#hd-bulb-${b.c})`} stroke={isDark ? 'none' : (BULBS_LIGHT[b.c].edge)} strokeWidth={0.5} />
                   </g>
                 </g>
               ))}
@@ -226,17 +238,21 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
           {tree && (
             <>
               {isDark && <ellipse cx={tree.x + tree.w / 2} cy={tree.y + tree.h * 0.55} rx={tree.w * 0.75} ry={tree.h * 0.5} fill="url(#hd-treeglow)" />}
-              <image href={holidayTreeUrl} x={tree.x} y={tree.y} width={tree.w} height={tree.h} preserveAspectRatio="xMidYMax meet" />
+              <image href={holidayUrl('tree')} x={tree.x} y={tree.y} width={tree.w} height={tree.h} preserveAspectRatio="xMidYMax meet" style={{ filter: isDark ? 'saturate(.82) brightness(.94)' : 'saturate(.86) contrast(.96)' }} />
             </>
           )}
 
+          {drift && gutter > 150 && h > 520 && cornerScene(w - gutter / 2, Math.min(1.1, gutter / 330), (x) => h - drift.surf(x), isDark)}
+
           {drift && (
             <>
+              <path d={drift.edge} fill="none" stroke={pal.driftShade} strokeWidth={9} transform="translate(0,-3)" filter="url(#hd-soft)" />
               <path d={drift.fill} fill="url(#hd-drift)" />
               {/* a faint cool shade just under the lip gives the bank volume; on
                   Paper a hairline edge keeps white snow from melting into the page */}
               <path d={drift.edge} fill="none" stroke={pal.lip} strokeWidth={5} transform="translate(0,6)" filter="url(#hd-soft)" opacity={0.7} />
               <path d={drift.edge} fill="none" stroke={pal.driftEdge} strokeWidth={0.9} />
+              {tree && <ellipse cx={tree.x + tree.w / 2} cy={tree.y + tree.h - Math.min(22, tree.h * 0.07) + 2} rx={tree.w * 0.46} ry={7} fill={pal.shadowSoft} filter="url(#hd-soft)" opacity={0.8} />}
               {drift.glints.map((g, i) => (
                 <path key={i} d={`M${g.x},${g.y - g.s} L${g.x + g.s * 0.3},${g.y} L${g.x},${g.y + g.s} L${g.x - g.s * 0.3},${g.y}Z M${g.x - g.s},${g.y} L${g.x},${g.y + g.s * 0.3} L${g.x + g.s},${g.y} L${g.x},${g.y - g.s * 0.3}Z`}
                   fill={isDark ? '#ffffff' : '#9fb6d4'} className="hd-glint" style={{ ['--d' as string]: g.d, ['--l' as string]: g.l }} />
@@ -266,18 +282,22 @@ function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
     canvas.width = w * dpr; canvas.height = h * dpr;
     const ctx = canvas.getContext('2d')!;
     ctx.scale(dpr, dpr);
-    const tint = dark ? '255,255,255' : '120,145,180';
+    const tint = dark ? '255,255,255' : '138,160,192';
     const sprite = (draw: (c: CanvasRenderingContext2D, s: number) => void, s: number) => {
       const c = document.createElement('canvas'); c.width = c.height = s * dpr;
       const g = c.getContext('2d')!; g.scale(dpr, dpr); draw(g, s); return c;
     };
-    const dots = [5, 8, 12].map((s) => sprite((g, s) => {
+    // Paper: smaller dots and mostly crystals with a hairline shadow (round
+    // grey-blue dots on cream read as ink specks).
+    const sizes = dark ? [5, 8, 12] : [3, 4.5, 6];
+    const dots = sizes.map((s) => sprite((g, s) => {
       const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
       gr.addColorStop(0, `rgba(${tint},1)`); gr.addColorStop(0.5, `rgba(${tint},.75)`); gr.addColorStop(1, `rgba(${tint},0)`);
       g.fillStyle = gr; g.fillRect(0, 0, s, s);
     }, s));
     const crystal = sprite((g, s) => {
       g.translate(s / 2, s / 2); g.strokeStyle = `rgba(${tint},.95)`; g.lineWidth = 1.1; g.lineCap = 'round';
+      if (!dark) { g.shadowColor = 'rgba(40,62,96,.35)'; g.shadowBlur = 1.2; g.shadowOffsetY = 0.6; }
       for (let i = 0; i < 6; i++) {
         g.rotate(Math.PI / 3);
         g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s * 0.42);
@@ -285,13 +305,13 @@ function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
         g.stroke();
       }
     }, 18);
-    const count = Math.min(220, Math.round((w * h) / 8500));
+    const count = Math.min(220, Math.round((w * h) / (dark ? 8500 : 12000)));
     type F = { x: number; y: number; depth: number; vy: number; amp: number; f: number; ph: number; crystal: boolean; rot: number; vr: number; a: number };
     const spawnX = () => Math.random() * w;
     const make = (y: number): F => {
       const depth = Math.random() < 0.5 ? 0 : Math.random() < 0.6 ? 1 : 2;
       return { x: spawnX(), y, depth, vy: [16, 26, 40][depth] * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22, f: 0.25 + Math.random() * 0.5,
-        ph: Math.random() * 6.3, crystal: Math.random() < 0.12, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.6, a: [0.45, 0.7, 0.95][depth] };
+        ph: Math.random() * 6.3, crystal: Math.random() < (dark ? 0.12 : 0.6), rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.6, a: [0.45, 0.7, 0.95][depth] };
     };
     const flakes = Array.from({ length: count }, () => make(Math.random() * h));
     let raf = 0, last = performance.now(), acc = 0;
@@ -306,12 +326,14 @@ function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
         p.y += p.vy * dt; p.rot += p.vr * dt;
         if (p.y > h + 10) Object.assign(p, make(-10));
         const x = p.x + Math.sin(t * p.f + p.ph) * p.amp;
-        ctx.globalAlpha = p.a;
+        // over the centre column, where the text is, the flakes stay faint
+        const centre = Math.abs(x - w / 2) < 430;
+        ctx.globalAlpha = p.a * (centre ? (p.depth === 2 ? 0.22 : 0.5) : 1) * (dark ? 1 : 0.75);
         if (p.crystal) {
           const s = 12 + p.depth * 3;
           ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot); ctx.drawImage(crystal, -s / 2, -s / 2, s, s); ctx.restore();
         } else {
-          const s = [5, 8, 12][p.depth];
+          const s = sizes[p.depth];
           ctx.drawImage(dots[p.depth], x - s / 2, p.y - s / 2, s, s);
         }
       }
@@ -323,6 +345,37 @@ function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
     return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); };
   }, [w, h, dark]);
   return <canvas ref={ref} className="absolute inset-0" style={{ width: w, height: h }} />;
+}
+
+/** The bottom-right group, balancing the tree: a lantern glowing behind, the
+ *  snowman, three gifts in front, all painted stickers (public/holiday) in the
+ *  tree's style, each standing in the drift (`ground(x)` is the snow surface;
+ *  the drift drawn afterwards covers their feet). */
+const STICKERS = { lantern: [154, 240], snowman: [239, 312], giftRed: [236, 222], giftGreen: [211, 197], giftWhite: [141, 137] } as const;
+function cornerScene(cx: number, k: number, ground: (x: number) => number, dark: boolean) {
+  const place = (name: keyof typeof STICKERS, x: number, hgt: number, sink: number) => {
+    const [sw, sh] = STICKERS[name];
+    const ww = (hgt * sw) / sh;
+    return { name, x: x - ww / 2, y: ground(x) + sink * k - hgt, w: ww, h: hgt };
+  };
+  // back to front
+  const items = [
+    place('lantern', cx - 78 * k, 104 * k, 10),
+    place('snowman', cx + 12 * k, 150 * k, 12),
+    place('giftRed', cx - 112 * k, 58 * k, 9),
+    place('giftGreen', cx - 40 * k, 50 * k, 10),
+    place('giftWhite', cx + 92 * k, 38 * k, 8),
+  ];
+  const lantern = items[0];
+  const tone = dark ? 'saturate(.85) brightness(.94)' : 'saturate(.9) contrast(.97)';
+  return (
+    <g>
+      {dark && <circle cx={lantern.x + lantern.w / 2} cy={lantern.y + lantern.h * 0.58} r={95 * k} fill="url(#hd-lanternglow)" />}
+      {items.map((it) => (
+        <image key={it.name} href={holidayUrl(it.name)} x={it.x} y={it.y} width={it.w} height={it.h} preserveAspectRatio="xMidYMax meet" style={{ filter: tone }} />
+      ))}
+    </g>
+  );
 }
 
 /** A holly leaf along +x: a lens with three spikes each side, tip at (30,0). */
@@ -500,13 +553,16 @@ export function SnowLedges() {
   }, []);
   const ledges = useMemo(() => {
     const r = rng(17);
-    return rects.map((b) => {
-      const hmax = b.logo ? 6 : Math.min(12, 6 + b.w / 80);
+    return rects.flatMap((b) => {
+      // Not clones: some boxes stay bare, the rest differ in length and depth.
+      if (!b.logo && r() < 0.22) return [];
+      const hmax = b.logo ? 6 : Math.min(12, 6 + b.w / 80) * (0.55 + r() * 0.65);
+      const from = b.logo ? 0 : r() < 0.5 ? 0 : r() * 0.3, to = b.logo ? 1 : r() < 0.5 ? 1 : 1 - r() * 0.3;
       const inset = b.logo ? 0 : 3;
-      const x0 = b.x + inset, x1 = b.x + b.w - inset, base = b.y + (b.logo ? 1 : 2.5);
+      const x0 = b.x + inset + (b.w - 2 * inset) * from, x1 = b.x + inset + (b.w - 2 * inset) * to, base = b.y + (b.logo ? 1 : 2.5);
       // Soft, not jagged: a few gentle mounds joined by curves (straight
       // segments between random heights looked like torn paper).
-      const n = Math.max(3, Math.round((x1 - x0) / 42));
+      const n = Math.max(3, Math.round((x1 - x0) / (30 + r() * 26)));
       const pts: [number, number][] = [[x0, base]];
       for (let i = 1; i < n; i++) {
         const t = i / n;
@@ -528,7 +584,7 @@ export function SnowLedges() {
         under += ` L${(sx + sw).toFixed(1)},${base + 1} Q${sx.toFixed(1)},${(base + 1 + dep * 2).toFixed(1)} ${(sx - sw).toFixed(1)},${base + 1}`;
       }
       under += ` L${x0},${base + 1}`;
-      return { d: top + under + ' Z', d0: `${35 + r() * 30}s`, l0: `${r() * 6}s` };
+      return [{ d: top + under + ' Z', d0: `${35 + r() * 30}s`, l0: `${r() * 6}s` }];
     });
   }, [rects]);
   return (
@@ -542,12 +598,12 @@ export function SnowLedges() {
         <defs>
           <linearGradient id="hd-ledge" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#ffffff" />
-            <stop offset=".5" stopColor={isDark ? '#f4f7fb' : '#f6f9fc'} /><stop offset="1" stopColor={isDark ? '#d6e1ee' : '#cfdbe9'} />
+            <stop offset=".45" stopColor={isDark ? '#f4f7fb' : '#eef3f9'} /><stop offset="1" stopColor={isDark ? '#d6e1ee' : '#b8c8dc'} />
           </linearGradient>
-          <filter id="hd-ledge-shadow" x="-5%" y="-50%" width="110%" height="250%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.2" floodColor={isDark ? '#000' : '#3c5478'} floodOpacity={isDark ? 0.6 : 0.38} /></filter>
+          <filter id="hd-ledge-shadow" x="-5%" y="-50%" width="110%" height="250%"><feDropShadow dx="0" dy={isDark ? 1.2 : 1.6} stdDeviation={isDark ? 1.2 : 1.5} floodColor={isDark ? '#000' : '#2c4a74'} floodOpacity={isDark ? 0.6 : 0.5} /></filter>
         </defs>
         {ledges.map((l, i) => (
-          <path key={i} d={l.d} className="hd-settle" fill="url(#hd-ledge)" stroke={isDark ? 'none' : 'rgba(118,142,176,.45)'} strokeWidth={0.7}
+          <path key={i} d={l.d} className="hd-settle" fill="url(#hd-ledge)" stroke={isDark ? 'none' : 'rgba(96,122,160,.6)'} strokeWidth={0.7}
             filter="url(#hd-ledge-shadow)" style={{ ['--d' as string]: l.d0, ['--l' as string]: l.l0 }} />
         ))}
       </svg>

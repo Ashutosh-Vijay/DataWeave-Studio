@@ -19,5 +19,6 @@ const base =
 
 export const logoUrl = `${base}logo.svg`;
 
-// Christmas / New Year welcome screen (HolidayDecor). Only fetched in the season.
-export const holidayTreeUrl = `${base}holiday-tree.webp`;
+// Christmas / New Year welcome screen (HolidayDecor): public/holiday/*.webp,
+// cut from ChatGPT images. Only fetched in the season.
+export const holidayUrl = (name: string) => `${base}holiday/${name}.webp`;
