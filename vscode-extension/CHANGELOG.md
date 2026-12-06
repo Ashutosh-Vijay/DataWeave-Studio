@@ -4,6 +4,7 @@ All notable changes to DataWeave Studio for VS Code.
 
 ## [Unreleased]
 
+- **Fixes.** Leaving a tool (Encrypt / Decrypt, Secure Properties, Config encryption, Compare, Mule log, Flow Designer, Java tester, Upgrade check) and coming back no longer clears it. What you typed is still there until the app closes.
 - **Encrypt / Decrypt: computed input, saved keys and setup files.** Tick Compute with DataWeave to encrypt what an expression returns, like `"id:secret:" ++ (now() as Number {unit: "seconds"})` for a fresh timestamp. The secret key can be saved to your OS keychain and picked by name. Ctrl+S saves the settings, input and key name to a file; Open and Recent bring it back.
 - **Fixes.** An AI assistant can pass the payload, `vars` and `attributes` as plain JSON (an object or array) instead of a JSON string. Before, that common call failed with a type error.
 - **Fixes.** A script your AI assistant runs through the MCP server can now use Mule's `p("key")` and `Mule::p("key")`, read from the `config` it passes, as the editor already did. Before, such a script failed with an unknown-function error.

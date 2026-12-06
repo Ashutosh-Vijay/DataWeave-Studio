@@ -371,6 +371,17 @@ function App() {
   const [mcpRunning, setMcpRunning] = useState(false);
   const [modulesOpen, setModulesOpen] = useState(false);
   const [upgradeCheckOpen, setUpgradeCheckOpen] = useState(false);
+  // Full-screen tools stay mounted after their first open, so going Back to
+  // the script and returning keeps what you typed. Each hides itself while
+  // closed (`if (!open) return null`) and guards its listeners on `open`.
+  const [keptTools, setKeptTools] = useState<string[]>([]);
+  const openTools = Object.entries({
+    secure: secureToolOpen, configCrypto: configCryptoOpen, compare: compareToolOpen, muleLog: muleLogOpen,
+    flow: flowDesignerOpen, java: javaTesterOpen, crypto: cryptoOpen, upgrade: upgradeCheckOpen,
+  }).filter(([, o]) => o).map(([k]) => k);
+  useEffect(() => {
+    if (openTools.some((k) => !keptTools.includes(k))) setKeptTools((prev) => [...new Set([...prev, ...openTools])]);
+  }, [openTools.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   // Global custom `.dwl` module library — saved once (app-data), sent on every
   // run so `import x from MyModule` resolves. Loaded on mount, persisted on edit.
   const [modules, setModules] = useState<DwModule[]>([]);
@@ -2581,21 +2592,21 @@ function App() {
       <RatingPrompt appVersion={appVersion} />
 
       {/* Secure Properties Tool dialog */}
-      {secureToolOpen && (
+      {(secureToolOpen || keptTools.includes('secure')) && (
         <Suspense fallback={null}>
           <SecurePropertiesTool open={secureToolOpen} onClose={() => setSecureToolOpen(false)} />
         </Suspense>
       )}
 
       {/* Config encryption — the same crypto, over a whole config file. */}
-      {configCryptoOpen && (
+      {(configCryptoOpen || keptTools.includes('configCrypto')) && (
         <Suspense fallback={null}>
           <ConfigCryptoPanel open={configCryptoOpen} onClose={() => setConfigCryptoOpen(false)} />
         </Suspense>
       )}
 
       {/* Compare tool — paste two texts, see the diff. */}
-      {compareToolOpen && (
+      {(compareToolOpen || keptTools.includes('compare')) && (
         <Suspense fallback={null}>
           <CompareTool open={compareToolOpen} onClose={() => setCompareToolOpen(false)} />
         </Suspense>
@@ -2619,7 +2630,7 @@ function App() {
         </Suspense>
       )}
 
-      {muleLogOpen && (
+      {(muleLogOpen || keptTools.includes('muleLog')) && (
         <Suspense fallback={null}>
           {/* beginTransforming here rather than on open: looking at a log
               shouldn't dismiss the welcome screen, importing one should. */}
@@ -2910,18 +2921,18 @@ function App() {
         </Suspense>
       )}
 
-      {flowDesignerOpen && (
+      {(flowDesignerOpen || keptTools.includes('flow')) && (
         <Suspense fallback={null}>
           <FlowDesigner open={flowDesignerOpen} onClose={() => setFlowDesignerOpen(false)} />
         </Suspense>
       )}
 
-      {javaTesterOpen && (
+      {(javaTesterOpen || keptTools.includes('java')) && (
         <Suspense fallback={null}>
           <JavaTester open={javaTesterOpen} onClose={() => setJavaTesterOpen(false)} />
         </Suspense>
       )}
-      {cryptoOpen && (
+      {(cryptoOpen || keptTools.includes('crypto')) && (
         <Suspense fallback={null}>
           <CryptoTool open={cryptoOpen} onClose={() => setCryptoOpen(false)} />
         </Suspense>
@@ -2933,7 +2944,7 @@ function App() {
         </Suspense>
       )}
 
-      {upgradeCheckOpen && (
+      {(upgradeCheckOpen || keptTools.includes('upgrade')) && (
         <Suspense fallback={null}>
           <UpgradeCheck
             open={upgradeCheckOpen}
