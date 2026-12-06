@@ -24,6 +24,10 @@ const SZ = {
   bauble: [139, 170], bow: [216, 179], holly: [204, 164], cone: [131, 155], strip: [290, 61], mound: [295, 99],
   flakeA: [106, 114], flakeB: [92, 103], flakeC: [40, 44], sparkle: [160, 120],
   slamp: [233, 320], snowman: [239, 312], sgiftRed: [260, 226], sgiftGreen: [260, 251], sgiftWhiteS: [217, 220],
+  // New Year, navy and gold
+  nyCornerL: [258, 300], nyCornerR: [273, 300], nyGarland: [832, 198], nyClock: [300, 267], nyBalloons: [213, 330], nyBucket: [234, 280],
+  nyPoppers: [208, 260], nyGifts: [320, 147], nyHat: [146, 170], nyBanner: [460, 181], nyStar: [90, 85], nyFlakeGold: [85, 90],
+  nyStreamGold: [65, 90], nyStreamBlue: [73, 90], nySwagA: [700, 258], nySwagB: [685, 300], nySnowman: [256, 340],
 } as const;
 type Name = keyof typeof SZ;
 
@@ -63,13 +67,17 @@ function MovingSticker({ p }: { p: Piece }) {
 const CSS = `
 @keyframes hd-twinkle { 0%, 100% { opacity: 1 } 40% { opacity: .78 } 60% { opacity: 1 } 75% { opacity: .88 } }
 @keyframes hd-sway { 0%, 100% { transform: rotate(-4deg) } 50% { transform: rotate(4deg) } }
+@keyframes hd-sway-sm { 0%, 100% { transform: rotate(-1.6deg) } 50% { transform: rotate(1.6deg) } }
+@keyframes hd-bob { 0%, 100% { transform: translateY(0) rotate(-1.5deg) } 50% { transform: translateY(-7px) rotate(1.5deg) } }
 @keyframes hd-glint { 0%, 70%, 100% { opacity: 0; transform: scale(.4) } 80% { opacity: 1; transform: scale(1) } 90% { opacity: .25; transform: scale(.65) } }
 @keyframes hd-settle { from { transform: scaleY(.1) } to { transform: scaleY(1) } }
 .hd-twinkle { animation: hd-twinkle var(--d) ease-in-out var(--l) infinite; }
 .hd-sway { animation: hd-sway var(--d) ease-in-out var(--l) infinite; }
+.hd-sway-sm { animation: hd-sway-sm var(--d) ease-in-out var(--l) infinite; }
+.hd-bob { animation: hd-bob var(--d) ease-in-out var(--l) infinite; }
 .hd-glint { animation: hd-glint var(--d) ease-in-out var(--l) infinite; }
 .hd-settle { transform-box: fill-box; transform-origin: 50% 100%; animation: hd-settle var(--d) cubic-bezier(.2,.6,.3,1) var(--l) both; }
-@media (prefers-reduced-motion: reduce) { .hd-twinkle, .hd-sway, .hd-glint, .hd-settle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hd-twinkle, .hd-sway, .hd-sway-sm, .hd-bob, .hd-glint, .hd-settle { animation: none; } }
 `;
 
 /** Per-theme treatment of the same images. */
@@ -110,8 +118,9 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
     const pieces: Piece[] = [];
     const front: Piece[] = [];
 
-    // ── Top: the lantern garland in the middle, light strings either side ──
     const room = top - 28;
+    if (variant === 'christmas') {
+    // ── Top: the lantern garland in the middle, light strings either side ──
     if (w >= 900 && room >= 60) {
       const gh = Math.min(room + 8, 165), gw = (gh * SZ.garland[0]) / SZ.garland[1];
       const gx = (w - gw) / 2;
@@ -151,6 +160,42 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         pieces.push({ ...p, x: w - p.x - p.w, flip: true, fx: p.n === 'branch' ? F.snow : F.obj, l: p.cls ? '-2.3s' : undefined });
       }
     }
+    } else {
+      // ── New Year, top: the bell garland in the middle, star swags either side ──
+      if (w >= 900 && room >= 60) {
+        const gh = Math.min(room + 4, 118), gw = (gh * SZ.nyGarland[0]) / SZ.nyGarland[1];
+        const gx = (w - gw) / 2;
+        pieces.push({ n: 'nyGarland', x: gx, y: -gh * 0.04, w: gw, fx: F.light });
+        const sh = Math.min(96, room * 0.78);
+        const fill = (from: number, to: number, side: number) => {
+          const span = to - from;
+          if (span < 120) return;
+          const n = Math.max(1, Math.round(span / (sh * 2.5 * 0.88)));
+          const sw = span / (n * 0.88 + 0.12);
+          for (let i = 0; i < n; i++) {
+            const kind: Name = (i + side) % 2 ? 'nySwagA' : 'nySwagB';
+            pieces.push({ n: kind, x: from + i * sw * 0.88, y: -2 + r() * 5, w: sw * (0.96 + r() * 0.08), flip: r() > 0.5, fx: F.light, ...(i % 2 ? {} : { cls: 'hd-twinkle', d: `${5 + r() * 4}s`, l: `-${r() * 6}s` }) });
+          }
+        };
+        const edge = corner >= 90 ? corner * 0.55 : 20;
+        fill(edge, gx + 10, 0);
+        fill(gx + gw - 10, w - edge, 1);
+      }
+      // corners: pine sprigs with navy bows and a hanging star
+      if (corner >= 90) {
+        const cw = corner * 0.68;
+        pieces.push({ n: 'nyCornerL', x: -cw * 0.04, y: -cw * 0.08, w: cw, fx: F.obj });
+        const rw = (cw * SZ.nyCornerR[0]) / SZ.nyCornerL[0];
+        pieces.push({ n: 'nyCornerR', x: w - rw * 0.96, y: -cw * 0.08, w: rw, fx: F.obj });
+      }
+      // in the gutters: the banner swaying on the left, balloons bobbing on the right
+      if (gutter > 170 && h > 600) {
+        const bw = Math.min(gutter * 0.82, 320);
+        pieces.push({ n: 'nyBanner', x: gutter / 2 - bw / 2, y: h * 0.27, w: bw, fx: F.obj, cls: 'hd-sway-sm', d: '6s', l: '-1s', o: '50% 0%' });
+        const lw = Math.min(gutter * 0.42, 150);
+        pieces.push({ n: 'nyBalloons', x: w - gutter / 2 - lw / 2, y: h * 0.2, w: lw, fx: F.obj, cls: 'hd-bob', d: '5.2s', l: '-2s', o: '50% 100%' });
+      }
+    }
 
     // ── Bottom: a bank of snow mounds, deep in the corners ──
     const H = (x: number) => 40 + 58 * Math.exp(-((x / 190) ** 2)) + 50 * Math.exp(-(((w - x) / 190) ** 2));
@@ -176,7 +221,16 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       const ww = (hgt * SZ[n][0]) / SZ[n][1];
       return { n, x: cx - ww / 2, y: ground(cx) + sink - hgt, w: ww, fx: F.obj };
     };
-    if (gutter > 140) {
+    if (gutter > 140 && variant === 'newyear') {
+      const k = Math.min(1.15, gutter / 320);
+      const lx = gutter / 2, rx = w - gutter / 2;
+      // left: the midnight clock with gifts and a party hat
+      // small things stand a little proud of the snow, or the bank swallows them
+      front.push(stand('nyClock', lx - 22 * k, 150 * k, 8 * k), stand('nyHat', lx + 104 * k, 64 * k, -10 * k), stand('nyGifts', lx + 26 * k, 74 * k, -14 * k));
+      // right: the snowman in his top hat, champagne on ice, party poppers
+      if (h > 520) front.push(stand('nyBucket', rx - 92 * k, 100 * k, 10 * k), stand('nySnowman', rx + 10 * k, 160 * k, 12 * k), stand('nyPoppers', rx + 104 * k, 66 * k, -8 * k));
+    }
+    if (gutter > 140 && variant === 'christmas') {
       const th = Math.min(340, h * 0.42, (gutter - 24) / 0.76);
       if (th >= 170) front.push(stand('tree', gutter / 2, th, th * 0.06));
       if (h > 520) {
@@ -197,7 +251,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
   return (
     <div ref={box} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden>
       <style>{CSS}</style>
-      {w > 0 && <Snowfall w={w} h={h} dark={isDark} />}
+      {w > 0 && <Snowfall w={w} h={h} dark={isDark} confetti={variant === 'newyear'} />}
       {scene && (
         // Two layers, each its own compositor layer: the big static scene is
         // painted once; only the few moving stickers repaint. With one SVG,
@@ -233,7 +287,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
  * battery, with half the flakes), paused
  * while the window is hidden, and not at all with reduced motion.
  */
-function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
+function Snowfall({ w, h, dark, confetti }: { w: number; h: number; dark: boolean; confetti: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -249,19 +303,23 @@ function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
     const onVis = () => { cancelAnimationFrame(raf); if (!document.hidden && alive) raf = requestAnimationFrame(frame); };
     // On battery (not charging), half the flakes at 15fps.
     const battery = (navigator as Navigator & { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.().then((b) => !b.charging).catch(() => false) ?? Promise.resolve(false);
-    Promise.all([load('flakeC'), load('flakeB'), load('flakeA'), battery]).then(([s0, s1, s2, onBattery]) => {
+    const extra: Name[] = confetti ? ['nyStar', 'nyFlakeGold', 'nyStreamGold', 'nyStreamBlue'] : [];
+    Promise.all([load('flakeC'), load('flakeB'), load('flakeA'), battery, ...extra.map(load)]).then(([s0, s1, s2, onBattery, ...gold]) => {
       if (!alive) return;
       const sprites = [s0, s1, s2];
+      const golds = gold as HTMLImageElement[];
       const frameMs = onBattery ? 66 : 41;
       // [sprite, min size, max size, speed, opacity] per depth
       const depths = [[sprites[0], 6, 10, 16, 0.55], [sprites[1], 11, 15, 26, 0.75], [sprites[2], 17, 23, 40, 0.92]] as const;
       const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1));
-      type Fl = { x: number; y: number; d: number; s: number; vy: number; amp: number; f: number; ph: number; rot: number; vr: number };
+      type Fl = { x: number; y: number; d: number; s: number; vy: number; amp: number; f: number; ph: number; rot: number; vr: number; g?: HTMLImageElement };
       const make = (y: number): Fl => {
         const d = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
         const [, s0, s1, v] = depths[d];
-        return { x: Math.random() * w, y, d, s: s0 + Math.random() * (s1 - s0), vy: v * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22,
-          f: 0.25 + Math.random() * 0.5, ph: Math.random() * 6.3, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.7 };
+        // New Year: about one in five is a gold star or a ribbon streamer, turning faster
+        const g = golds.length && Math.random() < 0.2 ? golds[Math.floor(Math.random() * golds.length)] : undefined;
+        return { x: Math.random() * w, y, d, s: g ? 10 + Math.random() * 8 : s0 + Math.random() * (s1 - s0), vy: v * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22,
+          f: 0.25 + Math.random() * 0.5, ph: Math.random() * 6.3, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * (g ? 2.4 : 0.7), g };
       };
       const flakes = Array.from({ length: count }, () => make(Math.random() * h));
       let last = performance.now(), acc = 0;
@@ -278,7 +336,7 @@ function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
           const x = p.x + Math.sin(t * p.f + p.ph) * p.amp;
           const centre = Math.abs(x - w / 2) < 430;
           ctx.globalAlpha = depths[p.d][4] * (centre ? (p.d === 2 ? 0.25 : 0.55) : 1) * (dark ? 1 : 0.85);
-          ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot); ctx.drawImage(depths[p.d][0], -p.s / 2, -p.s / 2, p.s, p.s); ctx.restore();
+          ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot); ctx.drawImage(p.g ?? depths[p.d][0], -p.s / 2, -p.s / 2, p.s, p.s); ctx.restore();
         }
         ctx.globalAlpha = 1;
       };
@@ -286,7 +344,7 @@ function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
     });
     document.addEventListener('visibilitychange', onVis);
     return () => { alive = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); };
-  }, [w, h, dark]);
+  }, [w, h, dark, confetti]);
   return <canvas ref={ref} className="absolute inset-0" style={{ width: w, height: h, willChange: 'transform' }} />;
 }
 
