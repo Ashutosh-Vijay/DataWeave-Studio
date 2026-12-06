@@ -56,10 +56,48 @@ const UUID_RE = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-
  * way collapses those to "no change" and leaves the edits that matter.
  */
 export function maskIds(text: string): string {
-  return text
-    // doc:id="…" / doc:docId='…' — value only, so the line's shape survives.
-    .replace(/\b(doc:id|doc:docId)\s*=\s*("[^"]*"|'[^']*')/g, '$1="…"')
-    .replace(UUID_RE, '…');
+  return maskWithMap(text).masked;
+}
+
+// doc:id="…" / doc:docId='…' (value only, so the line's shape survives), or any UUID.
+const ID_RE = new RegExp(`\\b(doc:id|doc:docId)\\s*=\\s*("[^"]*"|'[^']*')|${UUID_RE.source}`, 'g');
+
+/** The masked text, plus which stretch of the real text each masked stretch
+ *  stands for, so an edit made with IDs hidden can be carried back. */
+function maskWithMap(text: string) {
+  const segs: { m0: number; m1: number; r0: number; r1: number; hidden: boolean }[] = [];
+  let masked = '';
+  let last = 0;
+  for (const m of text.matchAll(ID_RE)) {
+    const plain = text.slice(last, m.index);
+    segs.push({ m0: masked.length, m1: masked.length + plain.length, r0: last, r1: m.index, hidden: false });
+    masked += plain;
+    const shown = m[1] ? `${m[1]}="…"` : '…';
+    segs.push({ m0: masked.length, m1: masked.length + shown.length, r0: m.index, r1: m.index + m[0].length, hidden: true });
+    masked += shown;
+    last = m.index + m[0].length;
+  }
+  segs.push({ m0: masked.length, m1: masked.length + text.length - last, r0: last, r1: text.length, hidden: false });
+  masked += text.slice(last);
+  return { masked, segs };
+}
+
+/** Apply edits made to the masked copy (Monaco changes, in masked offsets) to
+ *  the real text. Typing over a hidden `…` replaces the whole ID it stood for. */
+export function carryMaskedEdits(real: string, changes: readonly { rangeOffset: number; rangeLength: number; text: string }[]): string {
+  const { segs } = maskWithMap(real);
+  const toReal = (m: number, end: boolean) => {
+    const plain = segs.find((s) => !s.hidden && m >= s.m0 && m <= s.m1);
+    if (plain) return plain.r0 + (m - plain.m0);
+    const id = segs.find((s) => s.hidden && m > s.m0 && m < s.m1)!;
+    return end ? id.r1 : id.r0;
+  };
+  // Monaco's offsets are all from before the edit: apply the last one first.
+  let out = real;
+  for (const c of [...changes].sort((a, b) => b.rangeOffset - a.rangeOffset)) {
+    out = out.slice(0, toReal(c.rangeOffset, false)) + c.text + out.slice(toReal(c.rangeOffset + c.rangeLength, true));
+  }
+  return out;
 }
 
 interface CompareToolProps {
@@ -83,10 +121,16 @@ export function CompareTool({ open, onClose }: CompareToolProps) {
   const diffEditorRef = useRef<Monaco.editor.IStandaloneDiffEditor | null>(null);
   const [stats, setStats] = useState<{ added: number; removed: number; same: boolean } | null>(null);
   /** Mirrors `ignoreIds` for the Monaco listeners, which close over the value
-   *  from mount. Also gates the content mirror below: setValue() fires
-   *  onDidChangeModelContent, so without this the masked text would overwrite
-   *  the real text in React state and the toggle could never restore it. */
+   *  from mount: while it's on, an edit is carried back to the real text. */
   const ignoreIdsRef = useRef(ignoreIds);
+  /** True while we setValue() ourselves, so that isn't taken for typing. */
+  const settingRef = useRef(false);
+  const setPanes = (ed: Monaco.editor.IStandaloneDiffEditor, l: string, r: string) => {
+    settingRef.current = true;
+    ed.getOriginalEditor().setValue(ignoreIdsRef.current ? maskIds(l) : l);
+    ed.getModifiedEditor().setValue(ignoreIdsRef.current ? maskIds(r) : r);
+    settingRef.current = false;
+  };
 
   useEffect(() => { try { localStorage.setItem('dw.compare.left', left); } catch { /* ignore */ } }, [left]);
   useEffect(() => { try { localStorage.setItem('dw.compare.right', right); } catch { /* ignore */ } }, [right]);
@@ -95,22 +139,29 @@ export function CompareTool({ open, onClose }: CompareToolProps) {
   useEffect(() => { try { localStorage.setItem('dw.compare.wrap', wrap ? '1' : '0'); } catch { /* ignore */ } }, [wrap]);
   useEffect(() => { try { localStorage.setItem('dw.compare.ignoreIds', ignoreIds ? '1' : '0'); } catch { /* ignore */ } }, [ignoreIds]);
 
-  // Apply / lift the ID mask when the toggle flips. React state keeps the text
-  // the user actually pasted; the editors show the masked copy while it's on,
-  // and are read-only so an edit can't silently replace their real text.
+  // Apply / lift the ID mask when the toggle flips. React state keeps the real
+  // text; the editors show the masked copy while it's on, and edits made there
+  // are carried back to the real text (carryMaskedEdits).
   // Depends on `ignoreIds` ONLY — re-running on every keystroke would fight typing.
   useEffect(() => {
     ignoreIdsRef.current = ignoreIds;
     const ed = diffEditorRef.current;
-    if (!ed) return;
-    const orig = ed.getOriginalEditor();
-    const mod = ed.getModifiedEditor();
-    orig.updateOptions({ readOnly: ignoreIds });
-    mod.updateOptions({ readOnly: ignoreIds });
-    orig.setValue(ignoreIds ? maskIds(left) : left);
-    mod.setValue(ignoreIds ? maskIds(right) : right);
+    if (ed) setPanes(ed, left, right);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ignoreIds]);
+
+  // When Monaco shows the diff inline it sets wordWrapOverride2 = 'off' on the
+  // hidden left editor, and never clears it on the way back to side by side,
+  // so the left pane kept one long line while the right one wrapped. Clear it.
+  const applyWrap = (ed: Monaco.editor.IStandaloneDiffEditor) => {
+    const wordWrap = wrap || !sideBySide ? 'on' : 'off';
+    ed.getOriginalEditor().updateOptions({ wordWrap, ...(sideBySide ? { wordWrapOverride2: 'inherit' as const } : {}) });
+    ed.getModifiedEditor().updateOptions({ wordWrap });
+  };
+  useEffect(() => {
+    if (diffEditorRef.current) applyWrap(diffEditorRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wrap, sideBySide]);
 
   // Esc to close
   useEffect(() => {
@@ -150,19 +201,20 @@ export function CompareTool({ open, onClose }: CompareToolProps) {
     // Restore persisted content (the panes are uncontrolled — original="" /
     // modified="" — so seed them here from the localStorage-backed state),
     // honouring a mask that was left switched on from a previous session.
-    if (ignoreIds) {
-      original.updateOptions({ readOnly: true });
-      modified.updateOptions({ readOnly: true });
-    }
-    if (left) original.setValue(ignoreIds ? maskIds(left) : left);
-    if (right) modified.setValue(ignoreIds ? maskIds(right) : right);
+    if (left || right) setPanes(editor, left, right);
+    applyWrap(editor);
 
     // Mirror typed-in text into React state. This update is purely
-    // read-side — nothing writes it back into the editor.
-    // Skip while masked: the model holds the masked copy, not what the user
-    // pasted, so mirroring it would destroy the text we need to restore.
-    original.onDidChangeModelContent(() => { if (!ignoreIdsRef.current) setLeft(original.getValue()); });
-    modified.onDidChangeModelContent(() => { if (!ignoreIdsRef.current) setRight(modified.getValue()); });
+    // read-side — nothing writes it back into the editor. While masked the
+    // pane holds the masked copy, so the edit itself is carried to the real text.
+    original.onDidChangeModelContent((e) => {
+      if (settingRef.current) return;
+      if (ignoreIdsRef.current) setLeft((real) => carryMaskedEdits(real, e.changes)); else setLeft(original.getValue());
+    });
+    modified.onDidChangeModelContent((e) => {
+      if (settingRef.current) return;
+      if (ignoreIdsRef.current) setRight((real) => carryMaskedEdits(real, e.changes)); else setRight(modified.getValue());
+    });
 
     // Recompute add/remove line counts whenever the diff is recomputed.
     editor.onDidUpdateDiff(() => {
@@ -212,9 +264,7 @@ export function CompareTool({ open, onClose }: CompareToolProps) {
    *  back into the view. */
   const showInPanes = (l: string, r: string) => {
     const ed = diffEditorRef.current;
-    if (!ed) return;
-    ed.getOriginalEditor().setValue(ignoreIdsRef.current ? maskIds(l) : l);
-    ed.getModifiedEditor().setValue(ignoreIdsRef.current ? maskIds(r) : r);
+    if (ed) setPanes(ed, l, r);
   };
 
   const normalizeLeft = () => {
@@ -329,7 +379,7 @@ export function CompareTool({ open, onClose }: CompareToolProps) {
           }`}
           title={
             ignoreIds
-              ? 'Showing the comparison with doc:id and UUID values blanked out. Panes are read-only while this is on. Switch it off to edit.'
+              ? 'Showing the comparison with doc:id and UUID values blanked out. You can still edit: changes go into your real text, IDs and all, and Copy copies that.'
               : 'Ignore doc:id and UUID values, so a re-exported flow doesn’t diff as entirely different'
           }
         >
@@ -427,6 +477,9 @@ export function CompareTool({ open, onClose }: CompareToolProps) {
           onMount={handleMount}
           options={{
             renderSideBySide: sideBySide,
+            // The toolbar toggle decides; Monaco's own switch to inline when the
+            // window is narrow is what left the left pane unwrapped.
+            useInlineViewWhenSpaceIsLimited: false,
             originalEditable: true,   // allow paste into the left pane too
             readOnly: false,           // both panes editable
             ...editorFont,
