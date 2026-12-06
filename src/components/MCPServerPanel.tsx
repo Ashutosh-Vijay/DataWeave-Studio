@@ -41,6 +41,7 @@ export function MCPServerPanel({ open, onClose, onRunningChange }: {
   // to Safe the moment the server is stopped.
   const [advanced, setAdvancedState] = useState(() => { try { return localStorage.getItem('dw.mcp.advanced') === 'true'; } catch { return false; } });
   const [port, setPort] = useState(() => { try { return localStorage.getItem(PORT_KEY) || '4675'; } catch { return '4675'; } });
+  const [autostart, setAutostart] = useState(() => { try { return localStorage.getItem('dw.mcp.autostart') === 'true'; } catch { return false; } });
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<'claude' | 'cursor' | 'vscode' | 'codex'>('claude');
   // Two different ways to reach the same engine, and nothing in the UI said
@@ -406,10 +407,17 @@ output application/json
               {chip('requests', running ? String(status.requests) : '–', running && status.requests > 0)}
             </div>
           </div>
-          <button onClick={toggleServer} disabled={busy} className="inline-flex items-center cursor-pointer disabled:opacity-50" style={{ gap: 9, height: 46, padding: '0 22px', borderRadius: 11, fontSize: 14, fontWeight: 600, border: running ? '1px solid color-mix(in oklch, var(--err) 45%, transparent)' : '1px solid var(--accent)', background: running ? 'color-mix(in oklch, var(--err) 12%, transparent)' : 'var(--accent)', color: running ? 'var(--err)' : 'var(--accent-ink)', boxShadow: running ? 'none' : '0 8px 24px color-mix(in oklch, var(--accent) 35%, transparent)' }}>
-            {running ? <svg width={15} height={15} viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg> : <svg width={15} height={15} viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4" /></svg>}
-            {busy ? '…' : running ? 'Stop server' : 'Start server'}
-          </button>
+          <div className="flex flex-col items-end" style={{ gap: 8 }}>
+            <button onClick={toggleServer} disabled={busy} className="inline-flex items-center cursor-pointer disabled:opacity-50" style={{ gap: 9, height: 46, padding: '0 22px', borderRadius: 11, fontSize: 14, fontWeight: 600, border: running ? '1px solid color-mix(in oklch, var(--err) 45%, transparent)' : '1px solid var(--accent)', background: running ? 'color-mix(in oklch, var(--err) 12%, transparent)' : 'var(--accent)', color: running ? 'var(--err)' : 'var(--accent-ink)', boxShadow: running ? 'none' : '0 8px 24px color-mix(in oklch, var(--accent) 35%, transparent)' }}>
+              {running ? <svg width={15} height={15} viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg> : <svg width={15} height={15} viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4" /></svg>}
+              {busy ? '…' : running ? 'Stop server' : 'Start server'}
+            </button>
+            {/* Read at launch by App.tsx, which starts the server with the saved port and mode. */}
+            <label className="inline-flex items-center cursor-pointer select-none" style={{ gap: 6, fontSize: 11.5, color: 'var(--content-muted)' }}>
+              <input type="checkbox" checked={autostart} onChange={(e) => { setAutostart(e.target.checked); try { localStorage.setItem('dw.mcp.autostart', String(e.target.checked)); } catch { /* ignore */ } }} className="accent-[var(--accent)]" />
+              Start when the app opens
+            </label>
+          </div>
         </div>
 
         {/* Body */}
