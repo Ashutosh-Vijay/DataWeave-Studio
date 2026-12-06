@@ -5,6 +5,7 @@
  * snowman in a bank of snow, snow falling and settling on the cards and logo.
  * Diwali: marigold torans, paper lanterns, lamps on a rangoli, flowers falling.
  * Holi: silk drapes and bunting, colour thrown on the walls, pots of gulal, a dhol.
+ * Halloween: a moon and pumpkin strings, bare branches, a haunted house in the fog.
  *
  * The images are the art; the code only places, sizes, flips and varies them
  * to fit the window, and moves them (twinkle, sway, fall, settle). Everything
@@ -17,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeContext';
 import { holidayUrl } from '../assets';
 
-type Variant = 'christmas' | 'newyear' | 'diwali' | 'holi';
+type Variant = 'christmas' | 'newyear' | 'diwali' | 'holi' | 'halloween';
 
 /** Natural size of each sticker in public/holiday. */
 const SZ = {
@@ -37,6 +38,11 @@ const SZ = {
   hlBowls: [380, 217], hlPichkari: [340, 245], hlPot: [360, 288], hlDhol: [380, 249], hlDrape: [560, 355], hlGujiya: [320, 217],
   hlBucket: [325, 360], hlToran: [480, 242], hlDrapeB: [480, 190], hlPiles: [300, 126], hlHand: [187, 194], hlSplat: [220, 177],
   hlBunting: [460, 162], hlSwoosh: [340, 160], hlHibiscus: [240, 165], hlLaddoo: [200, 143], hlPetalA: [59, 33], hlPetalB: [61, 33],
+  // Halloween: pumpkins, a haunted house, fog
+  hwBranchL: [439, 298], hwString: [453, 166], hwBanner: [203, 262], hwBranchR: [356, 300], hwMoon: [480, 288], hwBat: [200, 94], hwBatS: [126, 53],
+  hwLeafA: [84, 61], hwLeafB: [51, 54], hwLeafC: [92, 74], hwFly: [36, 36], hwLantern: [110, 224], hwSkull: [113, 120],
+  hwGround: [503, 120], hwFog: [1072, 91], hwFence: [332, 100], hwTomb: [195, 148], hwWeb: [400, 377], hwRip: [340, 304],
+  hwCat: [318, 360], hwBasket: [340, 300], hwPumpkin: [400, 301], hwHouse: [560, 396], hwCauldron: [380, 293],
 } as const;
 type Name = keyof typeof SZ;
 
@@ -92,8 +98,8 @@ const CSS = `
 /** Per-theme treatment of the same images. */
 function fx(dark: boolean) {
   return dark
-    ? { snow: 'brightness(.9)', light: 'drop-shadow(0 0 5px rgba(255,186,90,.6))', obj: 'saturate(.86) brightness(.95)' }
-    : { snow: 'drop-shadow(0 1.5px 1.5px rgba(40,62,96,.38))', light: 'saturate(1.15) drop-shadow(0 1px 1px rgba(70,44,10,.35))', obj: 'saturate(.9) contrast(.97) drop-shadow(0 2px 3px rgba(40,62,96,.18))' };
+    ? { rim: 'drop-shadow(0 0 6px rgba(176,124,255,.55))', shade: 'brightness(2.1) drop-shadow(0 0 5px rgba(176,124,255,.7))', snow: 'brightness(.9)', light: 'drop-shadow(0 0 5px rgba(255,186,90,.6))', obj: 'saturate(.86) brightness(.95)' }
+    : { rim: 'drop-shadow(0 2px 3px rgba(40,30,70,.22))', shade: 'drop-shadow(0 2px 3px rgba(40,30,70,.22))', snow: 'drop-shadow(0 1.5px 1.5px rgba(40,62,96,.38))', light: 'saturate(1.15) drop-shadow(0 1px 1px rgba(70,44,10,.35))', obj: 'saturate(.9) contrast(.97) drop-shadow(0 2px 3px rgba(40,62,96,.18))' };
 }
 
 export function HolidayDecor({ variant }: { variant: Variant }) {
@@ -123,7 +129,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
 
   const scene = useMemo(() => {
     if (!w || !h) return null;
-    const r = rng(variant === 'christmas' ? 7 : variant === 'newyear' ? 9 : variant === 'diwali' ? 11 : 13);
+    const r = rng(variant === 'christmas' ? 7 : variant === 'newyear' ? 9 : variant === 'diwali' ? 11 : variant === 'holi' ? 13 : 15);
     const snowy = variant === 'christmas' || variant === 'newyear';
     const pieces: Piece[] = [];
     const front: Piece[] = [];
@@ -239,7 +245,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         const mw = Math.min(340, w * 0.24), show = Math.min(top * 0.62, hOf('dwMandala', mw) * 0.36);
         pieces.push({ n: 'dwMandala', x: (w - mw) / 2, y: h - show, w: mw, fx: F.obj });
       }
-    } else {
+    } else if (variant === 'holi') {
       // ── Holi, top: a silk drape in the middle; drapes, bunting and flower strings either side ──
       if (w >= 900 && room >= 60) {
         const gh = Math.min(room + 14, 150), gw = (gh * SZ.hlDrape[0]) / SZ.hlDrape[1];
@@ -266,6 +272,41 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         wall('hlSplat', 0.3, 0.22, 120, 0); wall('hlHand', 0.72, 0.36, 74, 0); wall('hlSwoosh', 0.36, 0.5, 170, 0);
         wall('hlHand', 0.3, 0.24, 78, 1, true); wall('hlSplat', 0.7, 0.4, 104, 1, true); wall('hlSwoosh', 0.6, 0.55, 160, 1, true);
       }
+    } else {
+      // ── Halloween, top: the moon over a castle, strings of pumpkins either side, a banner in each ──
+      // Most of these stickers are near black: on Dusk a violet rim keeps them off the page.
+      if (w >= 900 && room >= 60) {
+        const gh = Math.min(room + 18, 140), gw = (gh * SZ.hwMoon[0]) / SZ.hwMoon[1];
+        const gx = (w - gw) / 2;
+        const sw0 = Math.min(72, room * 0.62) * 2.73;
+        const edge = corner >= 90 ? corner * 0.5 : 10;
+        const fill = (from: number, to: number) => {
+          const span = to - from;
+          if (span < 120) return;
+          const n = Math.max(1, Math.round(span / (sw0 * 0.95)));
+          const sw = span / (n * 0.95 + 0.05);
+          for (let i = 0; i < n; i++) pieces.push({ n: 'hwString', x: from + i * sw * 0.95, y: -2 + r() * 5, w: sw, flip: r() > 0.5, fx: F.rim });
+          const bh = Math.min(room * 0.95, 112), bw = (bh * SZ.hwBanner[0]) / SZ.hwBanner[1];
+          pieces.push({ n: 'hwBanner', x: (from + to) / 2 - bw / 2, y: -4, w: bw, flip: from > w / 2, fx: F.rim });
+        };
+        fill(edge, gx + 20);
+        fill(gx + gw - 20, w - edge);
+        pieces.push({ n: 'hwMoon', x: gx, y: -gh * 0.1, w: gw, fx: F.rim });
+      }
+      // corners: bare autumn branches, a cobweb in the right one
+      if (corner >= 90) {
+        const bw = corner * 0.92, rw = bw * 0.84;
+        pieces.push({ n: 'hwBranchL', x: -bw * 0.05, y: -bw * 0.05, w: bw, fx: F.rim }, { n: 'hwBranchR', x: w - rw * 0.96, y: -rw * 0.05, w: rw, fx: F.rim });
+      }
+      // in the gutters: a spider on its web by the left edge, bats in the air
+      if (gutter > 170 && h > 600) {
+        const ww = Math.min(gutter * 0.5, 190);
+        pieces.push({ n: 'hwWeb', x: -6, y: Math.max(h * 0.27, corner * 0.6), w: ww, flip: true, fx: F.shade, cls: 'hd-sway-sm', d: '7s', l: '-2s', o: '0% 0%' });
+        const bat = (n: Name, x: number, fy: number, bw: number, flip: boolean, d: string, l: string) =>
+          pieces.push({ n, x, y: h * fy, w: bw, flip, fx: F.shade, cls: 'hd-bob', d, l, o: '50% 50%' });
+        bat('hwBat', w - gutter * 0.66, 0.3, 104, false, '3.4s', '-1s'); bat('hwBatS', w - gutter * 0.28, 0.43, 58, false, '2.8s', '-2s');
+        bat('hwBatS', gutter * 0.62, 0.22, 62, true, '3s', '-0.4s'); bat('hwBat', gutter * 0.52, 0.52, 84, true, '3.8s', '-2.6s');
+      }
     }
 
     // ── Bottom: a bank of snow mounds, deep in the corners ──
@@ -282,7 +323,18 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         x += mw * (stepK + r() * 0.3);
       }
     }
+    // Halloween's ground is fog: long wisps laid over each other along the bottom
+    if (variant === 'halloween') for (let x = -160 - r() * 120; x < w + 100;) {
+      const fw = 560 + r() * 260;
+      bank.push({ n: 'hwFog', x, y: h - hOf('hwFog', fw) * (0.78 + r() * 0.2), w: fw, flip: r() > 0.5, fx: F.rim });
+      x += fw * (0.5 + r() * 0.2);
+    }
     const glints: Piece[] = Array.from({ length: variant === 'holi' ? 0 : Math.round(w / 230) }, () => {
+      // fireflies in the gutters
+      if (variant === 'halloween') {
+        const x = r() * Math.max(60, gutter - 30) + (r() > 0.5 ? w - gutter + 15 : 15);
+        return { n: 'hwFly' as Name, x, y: h * 0.3 + r() * (h * 0.7 - 90), w: 7 + r() * 7, cls: 'hd-glint', d: `${3 + r() * 4}s`, l: `-${r() * 9}s`, o: '50% 50%' };
+      }
       // Diwali has no snow to glint on: the sparkles hang in the air above the lamps
       if (variant === 'diwali') {
         const x = r() * Math.max(60, gutter - 30) + (r() > 0.5 ? w - gutter + 15 : 15);
@@ -328,6 +380,21 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       // right: the dhol, a bucket of colour, sweets and piles of powder
       if (h > 520) front.push(stand('hlBucket', rx + 92 * k, 150 * k, -4 * k), stand('hlDhol', rx - 50 * k, 132 * k, 0), stand('hlGujiya', rx + 20 * k, 62 * k, 20 * k), stand('hlPiles', rx - 112 * k, 46 * k, 18 * k), stand('hlLaddoo', rx + 124 * k, 50 * k, 20 * k));
     }
+    if (variant === 'halloween') {
+      const tag = (p: Piece): Piece => ({ ...p, fx: F.rim });
+      // a little graveyard on the horizon under the card
+      if (top > 80 && w >= 900) front.push(tag(stand('hwFence', w / 2 - 150, 50, -2)), tag(stand('hwTomb', w / 2 - 6, 48, -4)), tag(stand('hwRip', w / 2 + 140, 70, 0)));
+      if (gutter > 140) {
+        const k = Math.min(1.15, gutter / 320);
+        const lx = gutter / 2, rx = w - gutter / 2;
+        const fw = Math.min(gutter * 0.98, 350 * k), fh = hOf('hwGround', fw);
+        front.push(tag({ n: 'hwGround', x: lx - fw / 2, y: h - fh * 0.8, w: fw }), tag({ n: 'hwGround', x: rx - fw / 2, y: h - fh * 0.8, w: fw, flip: true }));
+        // left: the caped cat, the big jack-o'-lantern, a lantern and a skull
+        front.push(tag(stand('hwCat', lx - 106 * k, 168 * k, 6 * k)), tag(stand('hwLantern', lx + 142 * k, 100 * k, 4 * k)), tag(stand('hwPumpkin', lx + 30 * k, 134 * k, 10 * k)), tag(stand('hwSkull', lx + 112 * k, 40 * k, 16 * k)));
+        // right: the haunted house behind, the bubbling cauldron and a basket of sweets in front
+        if (h > 520) front.push(tag(stand('hwHouse', rx + 6 * k, 214 * k, 8 * k)), tag(stand('hwCauldron', rx - 98 * k, 118 * k, 16 * k)), tag(stand('hwBasket', rx + 104 * k, 106 * k, 16 * k)));
+      }
+    }
     if (gutter > 140 && variant === 'christmas') {
       const th = Math.min(340, h * 0.42, (gutter - 24) / 0.76);
       if (th >= 170) front.push(stand('tree', gutter / 2, th, th * 0.06));
@@ -343,10 +410,10 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       }
     }
     return { pieces, front, bank, glints };
-  }, [w, h, top, corner, gutter, variant, F.light, F.snow, F.obj]);
+  }, [w, h, top, corner, gutter, variant, F.light, F.snow, F.obj, F.rim, F.shade]);
 
   // what gives off light: a warm pool behind each, on Dusk only
-  const lamps = scene?.front.filter((p) => p.n === 'slamp' || p.n === 'dwLamp' || p.n === 'dwDiyas' || p.n === 'dwDiyasB' || p.n === 'dwLotus') ?? [];
+  const lamps = scene?.front.filter((p) => p.n === 'slamp' || p.n === 'dwLamp' || p.n === 'dwDiyas' || p.n === 'dwDiyasB' || p.n === 'dwLotus' || p.n === 'hwPumpkin' || p.n === 'hwLantern' || p.n === 'hwBasket') ?? [];
   return (
     <div ref={box} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden>
       <style>{CSS}</style>
@@ -403,7 +470,7 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
     const battery = (navigator as Navigator & { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.().then((b) => !b.charging).catch(() => false) ?? Promise.resolve(false);
     const extra: Name[] = kind === 'newyear' ? ['nyStar', 'nyFlakeGold', 'nyStreamGold', 'nyStreamBlue'] : kind === 'holi' ? ['hlSplat'] : [];
     // Diwali: marigolds and white flowers drift down where snow would
-    const base: Name[] = kind === 'diwali' ? ['dwFlower', 'dwMariY', 'dwMariO'] : kind === 'holi' ? ['hlPetalA', 'hlPetalB', 'hlPetalA'] : ['flakeC', 'flakeB', 'flakeA'];
+    const base: Name[] = kind === 'diwali' ? ['dwFlower', 'dwMariY', 'dwMariO'] : kind === 'holi' ? ['hlPetalA', 'hlPetalB', 'hlPetalA'] : kind === 'halloween' ? ['hwLeafB', 'hwLeafA', 'hwLeafC'] : ['flakeC', 'flakeB', 'flakeA'];
     Promise.all([load(base[0]), load(base[1]), load(base[2]), battery, ...extra.map(load)]).then(([s0, s1, s2, onBattery, ...gold]) => {
       if (!alive) return;
       const sprites = [s0, s1, s2];
@@ -411,14 +478,14 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
       const frameMs = onBattery ? 66 : 41;
       // [sprite, min size, max size, speed, opacity] per depth
       const depths = [[sprites[0], 6, 10, 16, 0.55], [sprites[1], 11, 15, 26, 0.75], [sprites[2], 17, 23, 40, 0.92]] as const;
-      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : kind === 'holi' ? 0.6 : 1));
+      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : kind === 'holi' ? 0.6 : kind === 'halloween' ? 0.35 : 1));
       type Fl = { x: number; y: number; d: number; s: number; vy: number; amp: number; f: number; ph: number; rot: number; vr: number; g?: HTMLImageElement };
       const make = (y: number): Fl => {
         const d = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
         const [, s0, s1, v] = depths[d];
         // New Year: about one in five is a gold star or a ribbon streamer, turning faster
         const g = golds.length && Math.random() < 0.2 ? golds[Math.floor(Math.random() * golds.length)] : undefined;
-        return { x: Math.random() * w, y, d, s: g ? 10 + Math.random() * 8 : (s0 + Math.random() * (s1 - s0)) * (kind === 'diwali' ? 1.25 : 1), vy: v * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22,
+        return { x: Math.random() * w, y, d, s: g ? 10 + Math.random() * 8 : (s0 + Math.random() * (s1 - s0)) * (kind === 'diwali' ? 1.25 : kind === 'halloween' ? 1.4 : 1), vy: v * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22,
           f: 0.25 + Math.random() * 0.5, ph: Math.random() * 6.3, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * (g ? 2.4 : 0.7), g };
       };
       const flakes = Array.from({ length: count }, () => make(Math.random() * h));
