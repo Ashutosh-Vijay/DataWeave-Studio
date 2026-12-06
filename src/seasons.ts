@@ -58,6 +58,13 @@ export const SEASONS: Record<string, Season> = {
     effects: ['scarecrow', 'pumpkins', 'bats'],
     prefer: 'dark',
   },
+  thanksgiving: {
+    id: 'thanksgiving',
+    name: 'Thanksgiving',
+    greeting: 'Happy Thanksgiving',
+    accent: { hue: 45, chroma: 0.14 },
+    effects: ['scarecrow', 'pumpkins'],
+  },
   christmas: {
     id: 'christmas',
     name: 'Christmas',
@@ -145,6 +152,12 @@ export function currentSeason(now: Date = new Date()): Season | null {
   // around the day itself; New Year straddles the year boundary, which is why
   // it is two checks.
   if (month === 10 && day >= 25) return SEASONS.halloween;
+  // Thanksgiving (US) is the fourth Thursday of November: the day itself, the
+  // evening before and the Friday after.
+  if (month === 11) {
+    const thursday = 22 + ((4 - new Date(now.getFullYear(), 10, 1).getDay() + 7) % 7);
+    if (day >= thursday - 1 && day <= thursday + 1) return SEASONS.thanksgiving;
+  }
   if (month === 12 && day >= 18 && day <= 26) return SEASONS.christmas;
   if ((month === 12 && day >= 29) || (month === 1 && day <= 2)) return SEASONS.newyear;
 

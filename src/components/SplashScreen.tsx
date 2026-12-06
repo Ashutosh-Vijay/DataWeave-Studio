@@ -98,6 +98,18 @@ function seasonalBar(id: string): { style: React.CSSProperties; css: string } | 
         },
         css: '@keyframes candyCane { to { background-position: 44px 0; } }',
       };
+    case 'thanksgiving':
+      // Autumn leaves turning: russet, orange and gold, sliding.
+      return {
+        style: {
+          background:
+            'linear-gradient(90deg, oklch(48% 0.15 30), oklch(66% 0.17 50), oklch(80% 0.15 85), oklch(66% 0.17 50), oklch(48% 0.15 30))',
+          backgroundSize: '200% 100%',
+          animation: 'splashFlow 2s linear infinite',
+          boxShadow: '0 0 10px color-mix(in oklch, oklch(66% 0.17 50) 45%, transparent)',
+        },
+        css: '',
+      };
     case 'newyear':
       // A fuse with a spark running along it.
       return {
