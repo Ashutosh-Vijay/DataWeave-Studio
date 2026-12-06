@@ -102,7 +102,7 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
   const [op, setOp] = useState<CryptoOp>(initial.op);
   const [s, setS] = useState<CryptoSettings>(initial.s);
   const [wrap, setWrap] = useState(initial.wrap);
-  // A typed key lives only while the tool is open. A saved one is a name; the
+  // A typed key lives in memory until the app closes, never on disk. A saved one is a name; the
   // backend reads it from the OS keychain when it runs.
   const [secret, setSecret] = useState('');
   const [savedName, setSavedName] = useState('');
