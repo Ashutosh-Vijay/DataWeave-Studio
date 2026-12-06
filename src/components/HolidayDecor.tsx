@@ -22,7 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeContext';
 import { holidayUrl } from '../assets';
 
-type Variant = 'christmas' | 'newyear' | 'diwali' | 'holi' | 'halloween' | 'vampire' | 'thanksgiving' | 'cny' | 'valentine';
+export type Variant = 'christmas' | 'newyear' | 'diwali' | 'holi' | 'halloween' | 'vampire' | 'thanksgiving' | 'cny' | 'valentine';
 
 /** Natural size of each sticker in public/holiday. */
 const SZ = {
@@ -129,7 +129,8 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
     if (!el) return;
     const measure = () => {
       const card = el.parentElement?.querySelector('[data-empty-card]') as HTMLElement | null;
-      const top = card ? card.getBoundingClientRect().top - el.getBoundingClientRect().top : 0;
+      // no card (the splash): leave the same kind of gap a centred card would
+      const top = card ? card.getBoundingClientRect().top - el.getBoundingClientRect().top : el.clientHeight * 0.14;
       setSize({ w: el.clientWidth, h: el.clientHeight, top });
     };
     measure();
@@ -644,7 +645,8 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
       const frameMs = onBattery ? 66 : 41;
       // [sprite, min size, max size, speed, opacity] per depth
       const depths = [[sprites[0], 6, 10, 16, 0.55], [sprites[1], 11, 15, 26, 0.75], [sprites[2], 17, 23, 40, 0.92]] as const;
-      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : kind === 'holi' ? 0.6 : kind === 'halloween' ? 0.35 : kind === 'vampire' || kind === 'thanksgiving' || kind === 'cny' || kind === 'valentine' ? 0.4 : 1));
+      // a small box (the Settings preview) still gets a handful
+      const count = Math.round(Math.max(h < 200 ? 20 : 0, Math.min(120, (w * h) / 15000)) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : kind === 'holi' ? 0.6 : kind === 'halloween' ? 0.35 : kind === 'vampire' || kind === 'thanksgiving' || kind === 'cny' || kind === 'valentine' ? 0.4 : 1));
       type Fl = { x: number; y: number; d: number; s: number; vy: number; amp: number; f: number; ph: number; rot: number; vr: number; g?: HTMLImageElement };
       const make = (y: number): Fl => {
         const d = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
@@ -667,7 +669,7 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
           p.y += p.vy * dt; p.rot += p.vr * dt;
           if (p.y > h + 20) Object.assign(p, make(-20));
           const x = p.x + Math.sin(t * p.f + p.ph) * p.amp;
-          const centre = Math.abs(x - w / 2) < 430;
+          const centre = w > 1000 && Math.abs(x - w / 2) < 430;
           ctx.globalAlpha = depths[p.d][4] * (centre ? (p.d === 2 ? 0.25 : 0.55) : 1) * (dark ? 1 : 0.85);
           ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot); const im = p.g ?? depths[p.d][0], ih = (p.s * im.naturalHeight) / im.naturalWidth; ctx.drawImage(im, -p.s / 2, -ih / 2, p.s, ih); ctx.restore();
         }
@@ -679,6 +681,57 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
     return () => { alive = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); };
   }, [w, h, dark, kind]);
   return <canvas ref={ref} className="absolute inset-0" style={{ width: w, height: h, willChange: 'transform' }} />;
+}
+
+/** A few small stickers per theme, for a row in a thin space. */
+export const ROW: Record<Variant, Name[]> = {
+  christmas: ['sgiftRed', 'bauble', 'holly', 'cone', 'sgiftGreen', 'bow'],
+  newyear: ['nyStar', 'nyHat', 'nyGifts', 'nyPoppers', 'nyFlakeGold'],
+  diwali: ['dwDiyas', 'dwMariO', 'dwDiyasB', 'dwMariY'],
+  holi: ['hlBowls', 'hlSplat', 'hlPiles', 'hlHand', 'hlHibiscus'],
+  halloween: ['hwPumpkin', 'hwBatS', 'hwSkull', 'hwLeafA', 'hwTomb'],
+  vampire: ['vpRoses', 'vpGoblet', 'hwBatS', 'vpBook', 'vpPetal'],
+  thanksgiving: ['tgPumpkins', 'tgLeafA', 'tgPie', 'tgLeafD', 'tgTurkey'],
+  cny: ['cnIngots', 'cnEnvelopes', 'cnFan', 'cnDrum'],
+  valentine: ['vdHeartBox', 'vdPetalA', 'vdLetters', 'vdPetalB', 'vdChocs'],
+};
+
+/**
+ * The same stickers for a thin space: a spaced row of small ones standing on
+ * the bottom edge, between `from` and `to` (fractions of the width, so text at
+ * either end stays clear). The status bar gets the row alone, still, costing
+ * nothing; the Settings preview adds the falling pieces.
+ */
+export function HolidayStrip({ variant, from, to, fall }: { variant: Variant; from: number; to: number; fall?: boolean }) {
+  const { isDark } = useTheme();
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const { w, h } = size;
+  const bar = h < 40;
+  const ih = h * (bar ? 0.76 : 0.72), step = bar ? Math.max(96, ih * 5) : ih * 1.7;
+  const n = Math.max(0, Math.floor((w * (to - from)) / step));
+  const row = ROW[variant];
+  // near-black stickers need lifting on Dusk
+  const lift = isDark && (variant === 'halloween' || variant === 'vampire') ? 'brightness(1.5)' : undefined;
+  return (
+    <div ref={box} className="absolute inset-0 pointer-events-none overflow-hidden" style={{ zIndex: bar ? -1 : undefined }} aria-hidden>
+      {fall && w > 0 && <Snowfall w={w} h={h} dark={isDark} kind={variant} />}
+      {Array.from({ length: n }, (_, i) => {
+        const name = row[i % row.length], iw = (ih * SZ[name][0]) / SZ[name][1];
+        return <img key={i} src={holidayUrl(name)} alt="" draggable={false}
+          style={{ position: 'absolute', left: w * from + (i + 0.5) * step - iw / 2, bottom: bar ? 2 : 3, width: iw, height: ih, filter: lift }} />;
+      })}
+    </div>
+  );
 }
 
 /**

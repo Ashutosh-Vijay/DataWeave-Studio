@@ -89,7 +89,7 @@ import { FeatureIntroHost } from './components/FeatureIntroHost';
 import { RailNotice } from './components/RailNotice';
 import { introFeature } from './featureIntros';
 import { SplashScreen } from './components/SplashScreen';
-import { SeasonalEffects } from './components/SeasonalEffects';
+import { HolidayStrip, Variant } from './components/HolidayDecor';
 import { Season, activeSeason, offerAnswered, recordOfferAnswer, setPinnedSeason } from './seasons';
 import { applyAccentVars } from './accents';
 import { EngineDownScreen } from './components/EngineDownScreen';
@@ -228,11 +228,11 @@ function StatusBar({
 }) {
   return (
     <div
-      className="h-[26px] shrink-0 flex items-center gap-3.5 px-3.5 bg-rail border-t border-line text-[11px] text-content-faint font-mono relative"
+      className="h-[26px] shrink-0 flex items-center gap-3.5 px-3.5 bg-rail border-t border-line text-[11px] text-content-faint font-mono relative isolate"
     >
-      {/* Chrome only — the status bar and empty panels. A festival never draws
-          over an editor, and never over a line of text. */}
-      {season && <SeasonalEffects variants={season.effects} />}
+      {/* Chrome only: a still row of small stickers in the empty middle of the
+          bar. A festival never draws over an editor, or over a line of text. */}
+      {season && <HolidayStrip variant={season.id as Variant} from={0.3} to={0.72} />}
       <span
         className="inline-flex items-center gap-1.5"
         style={{ color: isReady ? 'var(--accent)' : 'var(--warn)' }}

@@ -13,12 +13,6 @@
  */
 import { Accent, ACCENTS, applyAccentVars } from './accents';
 
-export type EffectKind =
-  | 'snow' | 'diyas' | 'colors' | 'bats' | 'blood' | 'sparks' | 'pumpkins' | 'gulal'
-  // The set pieces: one figure standing in the empty space, not a drift of
-  // particles. A festival needs a subject, not only weather.
-  | 'tree' | 'snowman' | 'scarecrow';
-
 export interface Season {
   id: string;
   /** Shown in Settings and in the offer. */
@@ -26,9 +20,6 @@ export interface Season {
   /** The line on the splash. Plain, never exclamatory twice over. */
   greeting: string;
   accent: Accent;
-  /** Layers, drawn together. A festival is rarely one thing: Halloween is
-   *  pumpkins and bats, Diwali is lamps and fireworks. */
-  effects: EffectKind[];
   /** Applied along with the accent when the offer is accepted. */
   prefer?: 'dark' | 'light';
 }
@@ -39,7 +30,6 @@ export const SEASONS: Record<string, Season> = {
     name: 'Diwali',
     greeting: 'Happy Diwali',
     accent: { hue: 75, chroma: 0.15 },
-    effects: ['diyas', 'sparks'],
     prefer: 'dark',
   },
   holi: {
@@ -47,7 +37,6 @@ export const SEASONS: Record<string, Season> = {
     name: 'Holi',
     greeting: 'Happy Holi',
     accent: { hue: 330, chroma: 0.19 },
-    effects: ['gulal', 'colors'],
     prefer: 'light',
   },
   halloween: {
@@ -55,7 +44,6 @@ export const SEASONS: Record<string, Season> = {
     name: 'Halloween',
     greeting: 'Happy Halloween',
     accent: { hue: 55, chroma: 0.17 },
-    effects: ['scarecrow', 'pumpkins', 'bats'],
     prefer: 'dark',
   },
   valentine: {
@@ -63,36 +51,30 @@ export const SEASONS: Record<string, Season> = {
     name: "Valentine's Day",
     greeting: "Happy Valentine's Day",
     accent: { hue: 5, chroma: 0.17 },
-    // No drawn effect suits it; its subject is the painted welcome screen.
-    effects: [],
   },
   cny: {
     id: 'cny',
     name: 'Chinese New Year',
     greeting: 'Happy Lunar New Year',
     accent: { hue: 28, chroma: 0.2 },
-    effects: ['diyas', 'sparks'],
   },
   thanksgiving: {
     id: 'thanksgiving',
     name: 'Thanksgiving',
     greeting: 'Happy Thanksgiving',
     accent: { hue: 45, chroma: 0.14 },
-    effects: ['scarecrow', 'pumpkins'],
   },
   christmas: {
     id: 'christmas',
     name: 'Christmas',
     greeting: 'Merry Christmas',
     accent: { hue: 145, chroma: 0.14 },
-    effects: ['tree', 'snow'],
   },
   newyear: {
     id: 'newyear',
     name: 'New Year',
     greeting: 'Happy New Year',
     accent: { hue: 265, chroma: 0.15 },
-    effects: ['snowman', 'snow', 'sparks'],
     prefer: 'dark',
   },
   /** Not seasonal — the one you can just switch on. Paper + blood. */
@@ -101,7 +83,6 @@ export const SEASONS: Record<string, Season> = {
     name: 'Vampire',
     greeting: 'Good evening',
     accent: { hue: 20, chroma: 0.19 },
-    effects: ['blood', 'bats'],
     prefer: 'light',
   },
 };

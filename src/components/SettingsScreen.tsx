@@ -15,7 +15,7 @@ import {
   SEASONS, currentSeason, pinnedSeason, setPinnedSeason,
   seasonalEnabled, setSeasonalEnabled,
 } from '../seasons';
-import { SeasonalEffects } from './SeasonalEffects';
+import { HolidayStrip, Variant } from './HolidayDecor';
 import { toast } from './Toast';
 import { invoke } from '../bridge';
 
@@ -509,13 +509,13 @@ function AppearancePanel({
 
       <Group
         title="Seasonal themes"
-        desc="On a festival the splash dresses up, and the bars get a little life. Never the editor."
+        desc="On a festival the splash and the welcome screen dress up, and the status bar gets a few small decorations. Never the editor."
       >
         <SRow
           label="Let the calendar decorate"
           desc={today
             ? `Today counts as ${today.name}.`
-            : 'Diwali, Holi, Halloween, Christmas and New Year. Nothing today.'}
+            : "Chinese New Year, Valentine's Day, Holi, Halloween, Diwali, Thanksgiving, Christmas and New Year. Nothing today."}
         >
           <Toggle
             on={seasonal}
@@ -587,7 +587,7 @@ function AppearancePanel({
             className="relative mt-3 h-[72px] rounded-lg overflow-hidden flex items-end px-3 pb-2"
             style={{ background: 'var(--surface-2)', border: '1px solid var(--line)' }}
           >
-            <SeasonalEffects variants={(pinned ? SEASONS[pinned] : today!).effects} intensity="full" />
+            <HolidayStrip variant={(pinned ? SEASONS[pinned] : today!).id as Variant} from={0.34} to={1} fall />
             <span className="relative text-[11px]" style={{ color: 'var(--content-faint)' }}>
               {(pinned ? SEASONS[pinned] : today!).greeting}
             </span>

@@ -1,8 +1,7 @@
 import { kbd } from '../shortcuts';
 import { Icons } from './Icons';
 import { logoUrl } from '../assets';
-import { SeasonalEffects } from './SeasonalEffects';
-import { HolidayDecor, SnowLedges } from './HolidayDecor';
+import { HolidayDecor, SnowLedges, Variant } from './HolidayDecor';
 import { Season } from '../seasons';
 import type { Tool } from './ToolsLauncher';
 
@@ -43,27 +42,12 @@ export function EmptyState({
   const lastName = lastWorkspace ? lastWorkspace.replace(/\.json$/, '').replace(/\.dwstudio$/, '') : null;
   const showResume = !!lastName || !!hasDraftSession;
   // The widest empty space in the whole app: a 640px card in the middle of a
-  // window that is usually 1500 or more. A festival gets the gutters either
-  // side — they are hundreds of pixels of nothing, and nothing is exactly what
-  // decoration needs. The card keeps its own clear air.
-  const gutter = 'calc(50% - 400px)';
+  // window that is usually 1500 or more. A festival dresses everything around
+  // the card with painted stickers; the card keeps its own clear air.
   const snowy = season?.id === 'christmas' || season?.id === 'newyear';
-  const decorated = snowy || season?.id === 'diwali' || season?.id === 'holi' || season?.id === 'halloween' || season?.id === 'vampire' || season?.id === 'thanksgiving' || season?.id === 'cny' || season?.id === 'valentine';
   return (
     <div className="flex-1 flex items-center justify-center bg-bg overflow-auto relative">
-      {season && (
-        <>
-          <div className="absolute inset-y-0 left-0 pointer-events-none" style={{ width: gutter }}>
-            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman' && k !== 'snow' && k !== 'diyas' && k !== 'gulal' && k !== 'colors' && k !== 'scarecrow' && k !== 'pumpkins' && k !== 'bats' && k !== 'blood') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
-          </div>
-          <div className="absolute inset-y-0 right-0 pointer-events-none" style={{ width: gutter }}>
-            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman' && k !== 'snow' && k !== 'diyas' && k !== 'gulal' && k !== 'colors' && k !== 'scarecrow' && k !== 'pumpkins' && k !== 'bats' && k !== 'blood') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
-          </div>
-          {/* Christmas and New Year dress the whole screen: lights above the
-              card, pine corners, a drift. HolidayDecor brings its own snow; the gutters keep only New Year's sparks. */}
-          {decorated && <HolidayDecor variant={season.id as 'christmas' | 'newyear' | 'diwali' | 'holi' | 'halloween' | 'vampire' | 'thanksgiving' | 'cny' | 'valentine'} />}
-        </>
-      )}
+      {season && <HolidayDecor variant={season.id as Variant} />}
       <div data-empty-card className="relative text-center max-w-[640px] px-6 py-10">
         <img
           data-snow="logo"
