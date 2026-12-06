@@ -4,6 +4,10 @@ All notable changes to DataWeave Studio for VS Code.
 
 ## [Unreleased]
 
+## 3.8.0 (2026-12-07)
+
+**Festivals, painted.**
+
 - **Festivals, painted.** On Christmas, New Year, Diwali, Holi, Halloween, Thanksgiving, Chinese New Year and Valentine's Day, the startup screen and the start screen dress up with painted decorations: a garland across the top, a scene in each corner (a tree with Santa beside it, lamps on a rangoli, a haunted house in the fog) and snow, petals or leaves falling behind the cards. The status bar gets a few small ones. Thanksgiving, Chinese New Year and Valentine's Day are new. Nothing is drawn over an editor, and Settings → Appearance turns it off or picks one for any day.
 - **Encrypt / Decrypt: computed input, saved keys and setup files.** Tick Compute with DataWeave to encrypt what an expression returns, like `"id:secret:" ++ (now() as Number {unit: "seconds"})` for a fresh timestamp. The secret key can be saved to your OS keychain and picked by name. Ctrl+S saves the settings, input and key name to a file; Open and Recent bring it back.
 - **Fixes.**
