@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeContext';
+import { holidayTreeUrl } from '../assets';
 
 type Variant = 'christmas' | 'newyear';
 
@@ -122,6 +123,15 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
 
   const bough = useMemo(() => (corner < 80 ? null : drawBough(variant)), [corner, variant]);
 
+  // The tree (a painted image, public/holiday-tree.webp, 533×700) stands in
+  // the bottom-left gutter with its base sunk into the drift. Only where it fits.
+  const tree = (() => {
+    const th = Math.min(340, h * 0.42, (gutter - 24) / 0.761);
+    if (th < 170) return null;
+    const tw = th * 0.761;
+    return { x: Math.max(12, (gutter - tw) / 2), y: h - th + Math.min(22, th * 0.07), w: tw, h: th };
+  })();
+
   // Snow piled at the bottom: deep against both corners, a long low wind-shaped
   // bank between (several slow waves, not a row of puffs), glints on top.
   const drift = useMemo(() => {
@@ -178,6 +188,10 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
               <stop offset=".55" stopColor={pal.drift[1]} />
               <stop offset="1" stopColor={pal.drift[2]} />
             </linearGradient>
+            <radialGradient id="hd-treeglow">
+              <stop offset="0" stopColor="rgba(255,190,96,.18)" />
+              <stop offset="1" stopColor="rgba(255,190,96,0)" />
+            </radialGradient>
             <filter id="hd-soft" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="4" /></filter>
           </defs>
 
@@ -206,6 +220,13 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
             <>
               <g transform={`translate(${w},0) scale(${corner / 360})`}>{boughSvg(bough, pal, 'r')}</g>
               <g transform={`translate(0,0) scale(${-corner / 360},${corner / 360})`}>{boughSvg(bough, pal, 'l')}</g>
+            </>
+          )}
+
+          {tree && (
+            <>
+              {isDark && <ellipse cx={tree.x + tree.w / 2} cy={tree.y + tree.h * 0.55} rx={tree.w * 0.75} ry={tree.h * 0.5} fill="url(#hd-treeglow)" />}
+              <image href={holidayTreeUrl} x={tree.x} y={tree.y} width={tree.w} height={tree.h} preserveAspectRatio="xMidYMax meet" />
             </>
           )}
 
