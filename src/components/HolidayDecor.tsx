@@ -29,7 +29,7 @@ const SZ = {
   tree: [533, 700], garland: [1400, 403], lightsWarm: [327, 100], lightsColor: [340, 87], branch: [396, 181],
   bauble: [139, 170], bow: [216, 179], holly: [204, 164], cone: [131, 155], strip: [290, 61], mound: [295, 99],
   flakeA: [106, 114], flakeB: [92, 103], flakeC: [40, 44], sparkle: [160, 120],
-  slamp: [233, 320], snowman: [239, 312], sgiftRed: [260, 226], sgiftGreen: [260, 251], sgiftWhiteS: [217, 220],
+  slamp: [233, 320], snowman: [239, 312], santa: [346, 420], sgiftRed: [260, 226], sgiftGreen: [260, 251], sgiftWhiteS: [217, 220],
   // New Year, navy and gold
   nyCornerL: [258, 300], nyCornerR: [273, 300], nyGarland: [832, 198], nyClock: [300, 267], nyBalloons: [213, 330], nyBucket: [234, 280],
   nyPoppers: [208, 260], nyGifts: [320, 147], nyHat: [146, 170], nyBanner: [460, 181], nyStar: [90, 85], nyFlakeGold: [85, 90],
@@ -564,7 +564,12 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
     }
     if (gutter > 140 && variant === 'christmas') {
       const th = Math.min(340, h * 0.42, (gutter - 24) / 0.76);
-      if (th >= 170) front.push(stand('tree', gutter / 2, th, th * 0.06));
+      if (th >= 170) {
+        front.push(stand('tree', gutter / 2, th, th * 0.06));
+        // Santa waving, in front of the tree's right side
+        const sh = Math.min(156, th * 0.5), sx = Math.min(gutter / 2 + th * 0.31, gutter - 10 - (sh * SZ.santa[0]) / SZ.santa[1] / 2);
+        front.push(stand('santa', sx, sh, -sh * 0.14)); // lifted: the corner snow is deep and would bury him to the belt
+      }
       if (h > 520) {
         const k = Math.min(1.1, gutter / 330), cx = w - gutter / 2;
         front.push(
@@ -685,7 +690,7 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
 
 /** A few small stickers per theme, for a row in a thin space. */
 export const ROW: Record<Variant, Name[]> = {
-  christmas: ['sgiftRed', 'bauble', 'holly', 'cone', 'sgiftGreen', 'bow'],
+  christmas: ['santa', 'sgiftRed', 'bauble', 'holly', 'cone', 'sgiftGreen', 'bow'],
   newyear: ['nyStar', 'nyHat', 'nyGifts', 'nyPoppers', 'nyFlakeGold'],
   diwali: ['dwDiyas', 'dwMariO', 'dwDiyasB', 'dwMariY'],
   holi: ['hlBowls', 'hlSplat', 'hlPiles', 'hlHand', 'hlHibiscus'],
