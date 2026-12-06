@@ -2,6 +2,7 @@ import { kbd } from '../shortcuts';
 import { Icons } from './Icons';
 import { logoUrl } from '../assets';
 import { SeasonalEffects } from './SeasonalEffects';
+import { HolidayDecor } from './HolidayDecor';
 import { Season } from '../seasons';
 import type { Tool } from './ToolsLauncher';
 
@@ -46,19 +47,23 @@ export function EmptyState({
   // side — they are hundreds of pixels of nothing, and nothing is exactly what
   // decoration needs. The card keeps its own clear air.
   const gutter = 'calc(50% - 400px)';
+  const decorated = season?.id === 'christmas' || season?.id === 'newyear';
   return (
     <div className="flex-1 flex items-center justify-center bg-bg overflow-auto relative">
       {season && (
         <>
           <div className="absolute inset-y-0 left-0 pointer-events-none" style={{ width: gutter }}>
-            <SeasonalEffects variants={season.effects} intensity="full" />
+            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
           </div>
           <div className="absolute inset-y-0 right-0 pointer-events-none" style={{ width: gutter }}>
-            <SeasonalEffects variants={season.effects} intensity="full" />
+            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
           </div>
+          {/* Christmas and New Year dress the whole screen: lights above the
+              card, pine corners, a drift. The gutters keep the weather (snow, New Year sparks), not the old figures. */}
+          {decorated && <HolidayDecor variant={season.id as 'christmas' | 'newyear'} />}
         </>
       )}
-      <div className="relative text-center max-w-[640px] px-6 py-10">
+      <div data-empty-card className="relative text-center max-w-[640px] px-6 py-10">
         <img
           src={logoUrl}
           alt="DataWeave Studio"
