@@ -4,6 +4,7 @@
  * Christmas: a lantern garland and lights, snowy pine corners, a tree and a
  * snowman in a bank of snow, snow falling and settling on the cards and logo.
  * Diwali: marigold torans, paper lanterns, lamps on a rangoli, flowers falling.
+ * Holi: silk drapes and bunting, colour thrown on the walls, pots of gulal, a dhol.
  *
  * The images are the art; the code only places, sizes, flips and varies them
  * to fit the window, and moves them (twinkle, sway, fall, settle). Everything
@@ -16,7 +17,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeContext';
 import { holidayUrl } from '../assets';
 
-type Variant = 'christmas' | 'newyear' | 'diwali';
+type Variant = 'christmas' | 'newyear' | 'diwali' | 'holi';
 
 /** Natural size of each sticker in public/holiday. */
 const SZ = {
@@ -32,6 +33,10 @@ const SZ = {
   dwDiyas: [380, 207], dwRangoli: [594, 412], dwKandil: [216, 440], dwToran: [640, 316], dwSweets: [340, 240], dwKalash: [320, 311],
   dwLamp: [358, 460], dwLotus: [420, 230], dwDiyasB: [380, 179], dwMandala: [520, 416], dwKandilB: [278, 440], dwToranB: [560, 247],
   dwMariO: [90, 90], dwMariY: [78, 84], dwFlower: [76, 72],
+  // Holi: silk, gulal and a drum
+  hlBowls: [380, 217], hlPichkari: [340, 245], hlPot: [360, 288], hlDhol: [380, 249], hlDrape: [560, 355], hlGujiya: [320, 217],
+  hlBucket: [325, 360], hlToran: [480, 242], hlDrapeB: [480, 190], hlPiles: [300, 126], hlHand: [187, 194], hlSplat: [220, 177],
+  hlBunting: [460, 162], hlSwoosh: [340, 160], hlHibiscus: [240, 165], hlLaddoo: [200, 143], hlPetalA: [59, 33], hlPetalB: [61, 33],
 } as const;
 type Name = keyof typeof SZ;
 
@@ -118,7 +123,8 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
 
   const scene = useMemo(() => {
     if (!w || !h) return null;
-    const r = rng(variant === 'christmas' ? 7 : variant === 'newyear' ? 9 : 11);
+    const r = rng(variant === 'christmas' ? 7 : variant === 'newyear' ? 9 : variant === 'diwali' ? 11 : 13);
+    const snowy = variant === 'christmas' || variant === 'newyear';
     const pieces: Piece[] = [];
     const front: Piece[] = [];
 
@@ -199,7 +205,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         const lw = Math.min(gutter * 0.42, 150);
         pieces.push({ n: 'nyBalloons', x: w - gutter / 2 - lw / 2, y: h * 0.2, w: lw, fx: F.obj, cls: 'hd-bob', d: '5.2s', l: '-2s', o: '50% 100%' });
       }
-    } else {
+    } else if (variant === 'diwali') {
       // ── Diwali, top: marigold torans from edge to edge, the big one in the middle ──
       if (w >= 900 && room >= 60) {
         const gh = Math.min(room + 6, 132), gw = (gh * SZ.dwToran[0]) / SZ.dwToran[1];
@@ -233,23 +239,50 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         const mw = Math.min(340, w * 0.24), show = Math.min(top * 0.62, hOf('dwMandala', mw) * 0.36);
         pieces.push({ n: 'dwMandala', x: (w - mw) / 2, y: h - show, w: mw, fx: F.obj });
       }
+    } else {
+      // ── Holi, top: a silk drape in the middle; drapes, bunting and flower strings either side ──
+      if (w >= 900 && room >= 60) {
+        const gh = Math.min(room + 14, 150), gw = (gh * SZ.hlDrape[0]) / SZ.hlDrape[1];
+        const gx = (w - gw) / 2;
+        const sw0 = Math.min(250, room * 2.1);
+        const kinds: Name[] = ['hlDrapeB', 'hlBunting', 'hlToran'];
+        const fill = (from: number, to: number, side: number) => {
+          const span = to - from;
+          if (span < 120) return;
+          const n = Math.max(1, Math.round(span / (sw0 * 0.92)));
+          const sw = span / (n * 0.92 + 0.08);
+          // counted from the middle outwards, so both sides mirror each other
+          for (let i = 0; i < n; i++) pieces.push({ n: kinds[(side ? i : n - 1 - i) % 3], x: from + i * sw * 0.92, y: -4 + r() * 4, w: sw, flip: side === 0, fx: F.obj });
+        };
+        fill(-8, gx + 16, 0);
+        fill(gx + gw - 16, w + 8, 1);
+        pieces.push({ n: 'hlDrape', x: gx, y: -gh * 0.06, w: gw, fx: F.obj });
+      }
+      // colour thrown at the walls: splashes, handprints and a sweep of powder in the gutters
+      if (gutter > 170 && h > 600) {
+        const u = Math.min(1.2, gutter / 320);
+        const wall = (n: Name, fx0: number, fy: number, ww: number, side: number, flip = false) =>
+          pieces.push({ n, x: (side ? w - gutter : 0) + gutter * fx0 - (ww * u) / 2, y: h * fy, w: ww * u, flip, fx: F.obj });
+        wall('hlSplat', 0.3, 0.22, 120, 0); wall('hlHand', 0.72, 0.36, 74, 0); wall('hlSwoosh', 0.36, 0.5, 170, 0);
+        wall('hlHand', 0.3, 0.24, 78, 1, true); wall('hlSplat', 0.7, 0.4, 104, 1, true); wall('hlSwoosh', 0.6, 0.55, 160, 1, true);
+      }
     }
 
     // ── Bottom: a bank of snow mounds, deep in the corners ──
     const H = (x: number) => 40 + 58 * Math.exp(-((x / 190) ** 2)) + 50 * Math.exp(-(((w - x) / 190) ** 2));
-    const ground = (x: number) => (variant === 'diwali' ? h - 30 : h - H(x) * 0.55);
+    const ground = (x: number) => (snowy ? h - H(x) * 0.55 : h - 30);
     // Two rows, so it reads as one bank and not a row of clouds: big mounds
     // behind, sunk low so their round bottoms never show, smaller ones in front
     // at uneven spacing and sizes.
     const bank: Piece[] = [];
-    if (variant !== 'diwali') for (const [k, sink, stepK] of [[1.45, 0.62, 0.5], [1, 0.74, 0.38]] as const) {
+    if (snowy) for (const [k, sink, stepK] of [[1.45, 0.62, 0.5], [1, 0.74, 0.38]] as const) {
       for (let x = -90 - r() * 60; x < w + 90;) {
         const mh = H(x) * k * (0.75 + r() * 0.5), mw = (mh * SZ.mound[0]) / SZ.mound[1];
         bank.push({ n: 'mound', x: x - mw * 0.25, y: h - mh * sink, w: mw, flip: r() > 0.5, fx: F.snow });
         x += mw * (stepK + r() * 0.3);
       }
     }
-    const glints: Piece[] = Array.from({ length: Math.round(w / 230) }, () => {
+    const glints: Piece[] = Array.from({ length: variant === 'holi' ? 0 : Math.round(w / 230) }, () => {
       // Diwali has no snow to glint on: the sparkles hang in the air above the lamps
       if (variant === 'diwali') {
         const x = r() * Math.max(60, gutter - 30) + (r() > 0.5 ? w - gutter + 15 : 15);
@@ -283,6 +316,17 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       front.push(stand('dwLamp', lx - 96 * k, 200 * k, -2 * k), stand('dwKalash', lx + 78 * k, 118 * k, -2 * k), stand('dwDiyas', lx - 6 * k, 60 * k, 20 * k));
       // right: the lotus bowl, a plate of sweets, more diyas
       if (h > 520) front.push(stand('dwLotus', rx - 74 * k, 92 * k, -6 * k), stand('dwSweets', rx + 92 * k, 80 * k, -4 * k), stand('dwDiyasB', rx + 4 * k, 50 * k, 20 * k));
+    }
+    if (gutter > 140 && variant === 'holi') {
+      const k = Math.min(1.15, gutter / 320);
+      const lx = gutter / 2, rx = w - gutter / 2;
+      // spilled colour on the floor under each group
+      const fw = Math.min(gutter * 0.95, 330 * k), fh = hOf('hlSwoosh', fw);
+      front.push({ n: 'hlSwoosh', x: lx - fw / 2, y: h - fh * 0.62, w: fw, fx: F.obj }, { n: 'hlSwoosh', x: rx - fw / 2, y: h - fh * 0.62, w: fw, flip: true, fx: F.obj });
+      // left: the painted pot, a water gun leaning on it, bowls of gulal, a hibiscus
+      front.push(stand('hlPot', lx - 70 * k, 150 * k, -4 * k), stand('hlPichkari', lx + 62 * k, 118 * k, -34 * k), stand('hlBowls', lx + 44 * k, 78 * k, 14 * k), stand('hlHibiscus', lx - 118 * k, 50 * k, 16 * k));
+      // right: the dhol, a bucket of colour, sweets and piles of powder
+      if (h > 520) front.push(stand('hlBucket', rx + 92 * k, 150 * k, -4 * k), stand('hlDhol', rx - 50 * k, 132 * k, 0), stand('hlGujiya', rx + 20 * k, 62 * k, 20 * k), stand('hlPiles', rx - 112 * k, 46 * k, 18 * k), stand('hlLaddoo', rx + 124 * k, 50 * k, 20 * k));
     }
     if (gutter > 140 && variant === 'christmas') {
       const th = Math.min(340, h * 0.42, (gutter - 24) / 0.76);
@@ -357,9 +401,9 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
     const onVis = () => { cancelAnimationFrame(raf); if (!document.hidden && alive) raf = requestAnimationFrame(frame); };
     // On battery (not charging), half the flakes at 15fps.
     const battery = (navigator as Navigator & { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.().then((b) => !b.charging).catch(() => false) ?? Promise.resolve(false);
-    const extra: Name[] = kind === 'newyear' ? ['nyStar', 'nyFlakeGold', 'nyStreamGold', 'nyStreamBlue'] : [];
+    const extra: Name[] = kind === 'newyear' ? ['nyStar', 'nyFlakeGold', 'nyStreamGold', 'nyStreamBlue'] : kind === 'holi' ? ['hlSplat'] : [];
     // Diwali: marigolds and white flowers drift down where snow would
-    const base: Name[] = kind === 'diwali' ? ['dwFlower', 'dwMariY', 'dwMariO'] : ['flakeC', 'flakeB', 'flakeA'];
+    const base: Name[] = kind === 'diwali' ? ['dwFlower', 'dwMariY', 'dwMariO'] : kind === 'holi' ? ['hlPetalA', 'hlPetalB', 'hlPetalA'] : ['flakeC', 'flakeB', 'flakeA'];
     Promise.all([load(base[0]), load(base[1]), load(base[2]), battery, ...extra.map(load)]).then(([s0, s1, s2, onBattery, ...gold]) => {
       if (!alive) return;
       const sprites = [s0, s1, s2];
@@ -367,7 +411,7 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
       const frameMs = onBattery ? 66 : 41;
       // [sprite, min size, max size, speed, opacity] per depth
       const depths = [[sprites[0], 6, 10, 16, 0.55], [sprites[1], 11, 15, 26, 0.75], [sprites[2], 17, 23, 40, 0.92]] as const;
-      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : 1));
+      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : kind === 'holi' ? 0.6 : 1));
       type Fl = { x: number; y: number; d: number; s: number; vy: number; amp: number; f: number; ph: number; rot: number; vr: number; g?: HTMLImageElement };
       const make = (y: number): Fl => {
         const d = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
@@ -392,7 +436,7 @@ function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; k
           const x = p.x + Math.sin(t * p.f + p.ph) * p.amp;
           const centre = Math.abs(x - w / 2) < 430;
           ctx.globalAlpha = depths[p.d][4] * (centre ? (p.d === 2 ? 0.25 : 0.55) : 1) * (dark ? 1 : 0.85);
-          ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot); ctx.drawImage(p.g ?? depths[p.d][0], -p.s / 2, -p.s / 2, p.s, p.s); ctx.restore();
+          ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot); const im = p.g ?? depths[p.d][0], ih = (p.s * im.naturalHeight) / im.naturalWidth; ctx.drawImage(im, -p.s / 2, -ih / 2, p.s, ih); ctx.restore();
         }
         ctx.globalAlpha = 1;
       };
