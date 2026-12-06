@@ -58,6 +58,14 @@ export const SEASONS: Record<string, Season> = {
     effects: ['scarecrow', 'pumpkins', 'bats'],
     prefer: 'dark',
   },
+  valentine: {
+    id: 'valentine',
+    name: "Valentine's Day",
+    greeting: "Happy Valentine's Day",
+    accent: { hue: 5, chroma: 0.17 },
+    // No drawn effect suits it; its subject is the painted welcome screen.
+    effects: [],
+  },
   cny: {
     id: 'cny',
     name: 'Chinese New Year',
@@ -168,6 +176,9 @@ export function currentSeason(now: Date = new Date()): Season | null {
   // Fixed dates. Halloween runs the last week of October; Christmas the week
   // around the day itself; New Year straddles the year boundary, which is why
   // it is two checks.
+  // Valentine's Day and the evening before. Chinese New Year is checked first,
+  // so in a year where the two meet (2029) the New Year keeps its days.
+  if (month === 2 && (day === 13 || day === 14)) return SEASONS.valentine;
   if (month === 10 && day >= 25) return SEASONS.halloween;
   // Thanksgiving (US) is the fourth Thursday of November: the day itself, the
   // evening before and the Friday after.

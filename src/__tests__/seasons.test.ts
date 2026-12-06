@@ -17,7 +17,7 @@ describe('currentSeason — the ordinary day', () => {
   it('is nothing at all, most of the year', () => {
     expect(on('2026-09-20')).toBeNull();
     expect(on('2026-06-01')).toBeNull();
-    expect(on('2027-02-14')).toBeNull();
+    expect(on('2027-02-20')).toBeNull();
   });
 });
 
@@ -117,6 +117,21 @@ describe('currentSeason — Chinese New Year', () => {
   });
 });
 
+describe("currentSeason — Valentine's Day", () => {
+  it('covers the day and the evening before, nothing else', () => {
+    expect(on('2027-02-13')?.id).toBe('valentine');
+    expect(on('2027-02-14')?.id).toBe('valentine');
+    expect(on('2027-02-12')).toBeNull();
+    expect(on('2027-02-15')).toBeNull();
+  });
+
+  it('gives way to Chinese New Year when the two meet', () => {
+    // 2029: New Year is 13 February, so its window (12th to 15th) covers both days.
+    expect(on('2029-02-13')?.id).toBe('cny');
+    expect(on('2029-02-14')?.id).toBe('cny');
+  });
+});
+
 describe('currentSeason — Thanksgiving', () => {
   // The fourth Thursday of November: 26 November in 2026, 25 November in 2027.
   it('covers the day, the evening before and the Friday after', () => {
@@ -143,6 +158,8 @@ describe('the seasons themselves', () => {
     // The lesson from shipping Christmas as falling snow and no tree.
     const FIGURES = ['tree', 'snowman', 'scarecrow', 'diyas', 'pumpkins', 'blood', 'gulal'];
     for (const season of Object.values(SEASONS)) {
+      // Valentine's has no drawn effect at all: its subject is the painted welcome screen.
+      if (season.id === 'valentine') { expect(season.effects).toEqual([]); continue; }
       expect(season.effects.length).toBeGreaterThan(0);
       expect(season.effects.some((e) => FIGURES.includes(e))).toBe(true);
     }
@@ -155,7 +172,7 @@ describe('the seasons themselves', () => {
       if (s) ids.add(s.id);
     }
     expect(ids).not.toContain('vampire');
-    expect(ids).toEqual(new Set(['newyear', 'holi', 'halloween', 'christmas', 'diwali', 'thanksgiving', 'cny']));
+    expect(ids).toEqual(new Set(['newyear', 'holi', 'halloween', 'christmas', 'diwali', 'thanksgiving', 'cny', 'valentine']));
   });
 });
 
