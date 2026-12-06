@@ -31,6 +31,14 @@ fn write_key_names(app: &AppHandle, names: &[String]) -> Result<(), String> {
 }
 
 /// Names of every saved key, sorted. The secrets themselves stay in the keychain.
+/// A key saved under `name` in the OS keychain. Read only by the backend, so the
+/// secret never passes through the UI.
+pub fn saved_key(name: &str) -> Result<String, String> {
+    keyring::Entry::new(KEYRING_SERVICE, name)
+        .and_then(|e| e.get_password())
+        .map_err(|_| format!("Saved key \"{}\" is no longer in the OS keychain. Type it in again.", name))
+}
+
 #[tauri::command]
 pub fn secure_key_names(app: AppHandle) -> Vec<String> {
     read_key_names(&app)
@@ -152,12 +160,7 @@ pub fn secure_properties_invoke(
         return Err(format!("Invalid mode '{}', expected one of: {}", mode, VALID_MODES.join(", ")));
     }
     let key = match key_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
-        Some(name) => keyring::Entry::new(KEYRING_SERVICE, name)
-            .and_then(|e| e.get_password())
-            .map_err(|_| format!(
-                "Saved key \"{}\" is no longer in the OS keychain. Type it in again.",
-                name
-            ))?,
+        Some(name) => saved_key(name)?,
         None => key,
     };
     if key.is_empty() {

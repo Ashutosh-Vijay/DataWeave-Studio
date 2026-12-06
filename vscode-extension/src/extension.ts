@@ -427,6 +427,13 @@ async function handleInvoke(
   switch (cmd) {
     case 'run_dataweave': {
       const srv = await getServer(extensionRoot);
+      // Encrypt / Decrypt with a saved key: the webview sends the key's name and a
+      // placeholder in the payload, so the secret never passes through it.
+      const keyName = String(args.secretKeyName ?? '').trim();
+      if (keyName) {
+        if (!extCtx) throw new Error('Extension context unavailable.');
+        args = { ...args, payload: String(args.payload).replace('"@@dwstudio-saved-key@@"', JSON.stringify(await secureKeyGet(extCtx, keyName))) };
+      }
       return runDataweave(srv, args as unknown as RunArgs);
     }
     case 'is_warmed_up':

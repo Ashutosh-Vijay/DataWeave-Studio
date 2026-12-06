@@ -353,6 +353,9 @@ pub async fn run_dataweave(
     // sandbox: grant the script no engine privileges. Set by the MCP server and
     // POST /run in Safe mode; the editor never sets it.
     sandbox: Option<bool>,
+    // Encrypt / Decrypt with a saved key: the name of a key in the OS keychain.
+    // The payload carries a placeholder in its place, swapped in here.
+    secret_key_name: Option<String>,
 ) -> Result<RunResult, String> {
     let start_time = Instant::now();
     // A script saved with a UTF-8 BOM doesn't compile; the BOM is invisible in
@@ -366,6 +369,13 @@ pub async fn run_dataweave(
     let debug_breakpoints = debug_breakpoints.unwrap_or_default();
     let value_trace = value_trace.unwrap_or(false);
     let sandbox = sandbox.unwrap_or(false);
+    let payload = match secret_key_name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+        Some(name) => {
+            let secret = serde_json::to_string(&crate::secure_properties::saved_key(name)?).map_err(|e| e.to_string())?;
+            payload.replace("\"@@dwstudio-saved-key@@\"", &secret)
+        }
+        None => payload,
+    };
     // Target runtime, e.g. "2.4" for Mule 4.4. Empty = the engine's own 2.13.
     let language_level = language_level.unwrap_or_default();
 

@@ -1662,6 +1662,8 @@ function App() {
       // ⌘/ and ⌘D stay the editor's (comment a line, select next match) while
       // it has focus, which is what anyone typing code expects them to do.
       const inEditor = !!(e.target as HTMLElement | null)?.closest?.('.monaco-editor');
+      // A full-screen tool with its own Save / Open (Encrypt / Decrypt) handles these.
+      if ((e.ctrlKey || e.metaKey) && /^[soSO]$/.test(e.key) && document.querySelector('[data-own-shortcuts]')) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
         if (!savePendingRef.current) {
