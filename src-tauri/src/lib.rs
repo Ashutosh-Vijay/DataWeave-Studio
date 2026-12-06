@@ -80,6 +80,21 @@ pub fn run() {
                 *state.ready.lock().unwrap_or_else(|e| e.into_inner()) = true;
             });
 
+            // DWSTUDIO_MCP_AUTOSTART=1 starts the Local Server (Safe mode) at launch,
+            // for scripts and cloud runs with nobody to click Start. The panel's
+            // "Start when the app opens" does the same from the UI.
+            if matches!(std::env::var("DWSTUDIO_MCP_AUTOSTART").as_deref(), Ok("1") | Ok("true")) {
+                let port = std::env::var("DWSTUDIO_MCP_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(4675);
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let state = handle.state::<mcp_server::McpState>();
+                    match mcp_server::mcp_start(handle.clone(), state, port, false).await {
+                        Ok(_) => log::info!("Local Server started on port {} (DWSTUDIO_MCP_AUTOSTART)", port),
+                        Err(e) => log::warn!("Local Server autostart failed: {}", e),
+                    }
+                });
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

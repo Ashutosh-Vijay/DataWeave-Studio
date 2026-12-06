@@ -1620,6 +1620,19 @@ function App() {
     return () => window.removeEventListener('keydown', handler, true);
   }, []);
 
+  // Local Server panel → "Start when the app opens": start it with the panel's
+  // saved port and mode. Skipped if DWSTUDIO_MCP_AUTOSTART already started it.
+  useEffect(() => {
+    if (!isTauri) return;
+    try { if (localStorage.getItem('dw.mcp.autostart') !== 'true') return; } catch { return; }
+    (async () => {
+      const st = await invoke<{ running: boolean }>('mcp_status');
+      if (st.running) return;
+      const port = Number(localStorage.getItem('dw.mcp.port') || 4675);
+      await invoke('mcp_start', { port, advanced: localStorage.getItem('dw.mcp.advanced') === 'true' });
+    })().catch(() => { /* port taken or similar: the panel shows it stopped, and Start says why */ });
+  }, []);
+
   // The MCP upgrade_check tool (mcp_server.rs) asks this window to run the
   // check, since the check's Maven resolver and XML scanner live here.
   useEffect(() => {

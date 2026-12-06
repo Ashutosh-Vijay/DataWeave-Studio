@@ -164,6 +164,9 @@ function formatRecipe(r: any): string {
   );
 }
 
+// Agents often send JSON data as an object or array rather than the string the
+// field asks for. Take either, so a natural call doesn't fail on its type.
+const jsonText = () => z.any().transform((v) => (v === undefined || v === null || typeof v === 'string' ? v ?? undefined : JSON.stringify(v)) as string | undefined);
 const ok = (text: string) => ({ content: [{ type: 'text' as const, text }] });
 const err = (text: string) => ({ content: [{ type: 'text' as const, text }], isError: true });
 
@@ -198,19 +201,19 @@ export function registerTools(
         'application/json`; include your own `output <mime>` + `---` for any other output format.',
       inputSchema: {
         script: z.string().describe('The complete DataWeave 2.0 script. A bare body works; for non-JSON output include your own %dw/output/--- header.'),
-        payload: z.string().default('{}').describe('Sample input payload as a string matching input_mime_type. Pass {} if unused.'),
+        payload: jsonText().default('{}').describe('Sample input payload matching input_mime_type: a string, or for JSON the value itself. Pass {} if unused.'),
         inputMimeType: z.string().default('application/json').describe('MIME type of payload: application/json (default), application/xml, application/csv, application/yaml, etc.'),
-        attributes: z.string().optional().describe('Optional inbound attributes as a JSON object, read as attributes.* (method/headers/queryParams/uriParams).'),
-        vars: z.string().optional().describe('Optional flow variables as a JSON object {"name": value}, read as vars.*.'),
+        attributes: jsonText().optional().describe('Optional inbound attributes as a JSON object, read as attributes.* (method/headers/queryParams/uriParams).'),
+        vars: jsonText().optional().describe('Optional flow variables as a JSON object {"name": value}, read as vars.*.'),
         config: z.string().optional().describe('Optional Config YAML. ${key} placeholders in script/payload are replaced before running.'),
         secureConfig: z.string().optional().describe('Optional Secure Config YAML. Replaces ${secure::key}/${key}. Encrypted ![…] values are decrypted first if a key is available.'),
         secureKey: z.string().optional().describe('Decryption key for ![…] values (overrides env DWSTUDIO_SECURE_KEY). If a ![…] appears with no key, the run is REJECTED (never runs ciphertext).'),
         secureAlgorithm: z.string().optional().describe('Decryption cipher: AES (default) | Blowfish | DES | DESede | RC2.'),
         secureMode: z.string().optional().describe('Cipher mode: CBC (default) | CFB | ECB | OFB.'),
         secureRandomIv: z.boolean().optional().describe('Whether encrypted values used a random IV (Mule --use-random-iv). Default false.'),
-        namedInputs: z.string().optional().describe('Extra named inputs as a JSON array: [{"name":"account","mimeType":"application/json","content":"{...}"}]. Read in the script by name.'),
-        multipart: z.string().optional().describe('multipart/form-data parts as a JSON array. Each: {name, contentType, filename, and one of value | contentBase64 (binary) | filePath (Advanced only)}. Read as payload.parts.<name>.content.'),
-        modules: z.string().optional().describe('Custom DataWeave modules as a JSON array: [{"name":"MyModule","content":"%dw 2.0\\nfun greet(n)=..."}] so `import x from MyModule` resolves. Use :: in name for packages. Module bodies face the same Safe-mode gate.'),
+        namedInputs: jsonText().optional().describe('Extra named inputs as a JSON array: [{"name":"account","mimeType":"application/json","content":"{...}"}]. Read in the script by name.'),
+        multipart: jsonText().optional().describe('multipart/form-data parts as a JSON array. Each: {name, contentType, filename, and one of value | contentBase64 (binary) | filePath (Advanced only)}. Read as payload.parts.<name>.content.'),
+        modules: jsonText().optional().describe('Custom DataWeave modules as a JSON array: [{"name":"MyModule","content":"%dw 2.0\\nfun greet(n)=..."}] so `import x from MyModule` resolves. Use :: in name for packages. Module bodies face the same Safe-mode gate.'),
         trace: z.boolean().optional().describe('When true, captures the script\'s log(...) output and returns it below the result. Use it for a few labelled checkpoints; for everything, use valueTrace.'),
         valueTrace: z.boolean().optional().describe('When true, returns what EVERY expression in the script evaluated to, as a table of `line:col  expression  =>  value`. Use this when the script RUNS but the output is wrong: read the actual intermediate values instead of guessing which stage broke. No log() calls and no edits to the script. Repeated expressions (a map body over 500 items) collapse to one row with a count. Costs a second compile, so leave it off for ordinary runs.'),
       },
@@ -397,7 +400,7 @@ export function registerTools(
       inputSchema: {
         operation: z.string().describe('"encrypt" or "decrypt".'),
         value: z.string().optional().describe('Plaintext to encrypt, or ciphertext (inner base64 or full ![...]) to decrypt. Omit when using `values`.'),
-        values: z.string().optional().describe('A batch, as a JSON array of strings: ["hunter2","s3cret"]. Results come back in the same order, one per line, so one call covers a whole config file.'),
+        values: jsonText().optional().describe('A batch, as a JSON array of strings: ["hunter2","s3cret"]. Results come back in the same order, one per line, so one call covers a whole config file.'),
         key: z.string().describe('The secure-properties key (e.g. a 16/24/32-char AES key).'),
         algorithm: z.string().optional().describe('AES (default) | Blowfish | DES | DESede | RC2.'),
         mode: z.string().optional().describe('CBC (default) | CFB | ECB | OFB.'),
@@ -585,7 +588,7 @@ export function registerTools(
         'transform has edge cases worth pinning down.',
       inputSchema: {
         suite: z.string().describe('A dw::test suite. Its body must be a single `describedBy` block.'),
-        payload: z.string().optional().describe('Optional sample payload the suite can reference as `payload`.'),
+        payload: jsonText().optional().describe('Optional sample payload the suite can reference as `payload`.'),
         payloadMimeType: z.string().optional().describe('MIME type of payload. Default application/json.'),
       },
       annotations: { readOnlyHint: !advanced, idempotentHint: true, openWorldHint: advanced },
@@ -657,7 +660,7 @@ export function registerTools(
         'cannot tell you the output is wrong, only that the code is.',
       inputSchema: {
         script: z.string().describe('The DataWeave script to check. A full script with a header is best; a bare body is accepted.'),
-        payload: z.string().optional().describe('Optional sample payload, so `payload.field` references can be resolved.'),
+        payload: jsonText().optional().describe('Optional sample payload, so `payload.field` references can be resolved.'),
         payloadMimeType: z.string().optional().describe('MIME type of payload. Default application/json.'),
       },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -707,7 +710,7 @@ export function registerTools(
         script: z.string().describe('The DataWeave script to inspect.'),
         line: z.number().optional().describe('1-based line to ask about. Omitted, answers at the end of the script.'),
         column: z.number().optional().describe('1-based column on that line. Defaults to the end of the line.'),
-        payload: z.string().optional().describe('Optional sample payload, so `payload` resolves to its real shape.'),
+        payload: jsonText().optional().describe('Optional sample payload, so `payload` resolves to its real shape.'),
         payloadMimeType: z.string().optional().describe('MIME type of payload. Default application/json.'),
       },
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },

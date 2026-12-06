@@ -322,7 +322,7 @@ The `%dw 2.4` header doesn't do this. The runtime only checks it against its own
   | `dw_function_reference` | A function name or a search word | Signatures, docs and examples for all 361 functions, offline |
   | `dw_cookbook` | A search or a recipe id | Tested recipes for common transforms |
   | `upgrade_check` | A Mule project folder and two versions ("4.4" to "4.9") | Which scripts break on the target version, with the line and a hint |
-- Runs on your machine only (`127.0.0.1`) and starts only when you start it, from the Local Server panel. If your assistant can't connect, start the server first
+- Runs on your machine only (`127.0.0.1`) and starts only when you start it, from the Local Server panel. If your assistant can't connect, start the server first, or tick **Start when the app opens** in the panel. For scripts and CI, set `DWSTUDIO_MCP_AUTOSTART=1` (and optionally `DWSTUDIO_MCP_PORT`) to start it in Safe mode at launch
 - The panel has a ready-to-copy setup for Claude Desktop, Cursor, VS Code and Codex. For Codex it's one command: `codex mcp add dataweave-studio --url http://127.0.0.1:4675/mcp`
 - Safe mode rejects `java!` imports, and custom modules sent by a client are scanned before use
 - **Plain HTTP on the same port** (`POST /run`) when you want the engine without an MCP client:

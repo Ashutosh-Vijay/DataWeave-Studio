@@ -30,9 +30,11 @@ struct RunInput {
     /// `%dw 2.0\noutput application/xml\n---\n{ root: payload }`. `payload` refers
     /// to the input below.
     script: String,
-    /// Sample input payload as a string, matching `input_mime_type`. JSON example:
+    /// Sample input payload, matching `input_mime_type`: a string, or for JSON the value itself. JSON example:
     /// `[1, 2, 3]`. XML example: `<items><item>1</item></items>`. Pass `{}` if the
     /// script doesn't read the payload.
+    #[serde(deserialize_with = "text_or_json")]
+    #[schemars(with = "serde_json::Value")]
     payload: String,
     /// MIME type of `payload`: application/json (default), application/xml,
     /// application/csv, application/yaml, etc.
@@ -40,10 +42,12 @@ struct RunInput {
     input_mime_type: String,
     /// Optional inbound attributes as a JSON object — accessed as `attributes.*`
     /// in the script. Shape: `{"method":"GET","headers":{...},"queryParams":{...},"uriParams":{...}}`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     attributes: Option<String>,
     /// Optional flow variables as a JSON object `{"name": value}` — accessed as `vars.*`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     vars: Option<String>,
     /// Optional Config YAML. `${key}` placeholders in the script/payload are
     /// replaced before running, e.g. `db:\n  host: localhost` lets the script use `${db.host}`.
@@ -62,7 +66,8 @@ struct RunInput {
     ///   `"filePath":"C:/abs/path"` (server reads the file off disk — ADVANCED mode only).
     /// In the script read parts via `payload.parts.<name>.content`. When set, the
     /// input is multipart/form-data and the `payload` field is ignored.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     multipart: Option<String>,
     /// Decryption key for encrypted `![...]` values in `config`/`secure_config`
     /// (MuleSoft secure properties). Overrides any key set in the MCP panel. If a
@@ -84,7 +89,8 @@ struct RunInput {
     /// `"content":"{...}"` (inline data) or `"filePath":"C:/abs/path"` (server reads
     /// it — ADVANCED mode only). Read in the script by name, e.g. `account.id`. The
     /// engine adds `input <name> <mime>` for each automatically.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     named_inputs: Option<String>,
     /// Custom DataWeave module libraries, as a JSON array, so `import x from MyModule`
     /// resolves. Each: `{"name":"MyModule","content":"%dw 2.0\nfun greet(n) = \"hi \" ++ n"}`.
@@ -92,7 +98,8 @@ struct RunInput {
     /// → `import f from org::Utils`); `content` is the module's full `.dwl` source.
     /// Module bodies are subject to the same Safe-mode gate as the script (no java!/
     /// readUrl/dw::io unless Advanced mode is on).
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     modules: Option<String>,
     /// Trace mode: when true, captures everything the script's `log(...)` calls emit
     /// and returns it below the output. Use this to INSPECT INTERMEDIATE VALUES — wrap
@@ -112,6 +119,22 @@ struct RunInput {
 }
 fn default_mime() -> String {
     "application/json".to_string()
+}
+
+/// Agents often send JSON data as an object or array rather than the string the
+/// field asks for. Take either, so a natural call doesn't fail on its type.
+fn text_or_json<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::String(s) => s,
+        v => v.to_string(),
+    })
+}
+fn opt_text_or_json<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(match Option::<serde_json::Value>::deserialize(d)? {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(s)) => Some(s),
+        Some(v) => Some(v.to_string()),
+    })
 }
 
 /// Input for the `migrate_dw_1_to_2` tool.
@@ -135,7 +158,8 @@ struct TestInput {
     /// `%dw 2.0\nimport * from dw::test::Tests\nimport * from dw::test::Asserts\n---\n"my suite" describedBy [\n  "adds up" in do { 1 + 1 must equalTo(2) }\n]`
     suite: String,
     /// Optional sample payload the suite can reference as `payload`, as a string.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     payload: Option<String>,
     /// MIME type of `payload`. Default application/json.
     #[serde(default)]
@@ -151,7 +175,8 @@ struct LintInput {
     /// Optional sample payload. Supplying one lets the type checker resolve
     /// `payload.field` references; without it, `payload` is exempted from
     /// unresolved-reference errors rather than flooding the report with them.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     payload: Option<String>,
     /// MIME type of `payload`. Default application/json.
     #[serde(default)]
@@ -172,7 +197,8 @@ struct ScopeInput {
     column: Option<u32>,
     /// Optional sample payload, so `payload` resolves to its real shape rather
     /// than `Any`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     payload: Option<String>,
     /// MIME type of `payload`. Default application/json.
     #[serde(default)]
@@ -244,7 +270,8 @@ struct SecurePropsInput {
     /// back. Values that are already in the target state (an `![...]` passed to
     /// encrypt, a plaintext passed to decrypt) are returned unchanged rather than
     /// double-processed.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "opt_text_or_json")]
+    #[schemars(with = "Option<serde_json::Value>")]
     values: Option<String>,
     /// The MuleSoft secure-properties key (e.g. a 16/24/32-char AES key).
     key: String,
@@ -1447,7 +1474,9 @@ impl ServerHandler for DwTools {
 // ── Lifecycle (start / stop / status) ───────────────────────────────────────
 
 struct Running {
-    shutdown: tokio::sync::oneshot::Sender<()>,
+    /// The axum server. Stop aborts it: a graceful shutdown could stall and keep
+    /// the port bound, so the next Start failed with "Couldn't bind".
+    task: tauri::async_runtime::JoinHandle<()>,
     port: u16,
     advanced: Arc<AtomicBool>,
     requests: Arc<AtomicU64>,
@@ -1476,7 +1505,7 @@ pub struct McpStatus {
 
 fn stop_inner(state: &McpState) {
     if let Some(r) = state.running.lock().unwrap_or_else(|e| e.into_inner()).take() {
-        let _ = r.shutdown.send(());
+        r.task.abort();
     }
 }
 
@@ -1601,21 +1630,31 @@ pub async fn mcp_start(
         )
         .layer(axum::middleware::from_fn(normalize_accept));
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .map_err(|e| format!("Couldn't bind 127.0.0.1:{}: {}", port, e))?;
+    // A server stopped a moment ago may still be releasing the port, so a
+    // restart retries for up to a second before reporting it taken.
+    let mut tries = 0;
+    let listener = loop {
+        match tokio::net::TcpListener::bind(addr).await {
+            Ok(l) => break l,
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse && tries < 10 => {
+                tries += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            }
+            Err(e) => return Err(format!("Couldn't bind 127.0.0.1:{}: {}", port, e)),
+        }
+    };
+    // On Windows a socket handle is inheritable, so any process started after
+    // this (the Java engine, javac) got a copy and kept the port bound after Stop
+    // until that process exited.
+    #[cfg(windows)]
+    let _ = socket2::SockRef::from(&listener).set_no_inherit(true);
 
-    let (tx, rx) = tokio::sync::oneshot::channel::<()>();
-    tauri::async_runtime::spawn(async move {
-        let _ = axum::serve(listener, router)
-            .with_graceful_shutdown(async move {
-                let _ = rx.await;
-            })
-            .await;
+    let task = tauri::async_runtime::spawn(async move {
+        let _ = axum::serve(listener, router).await;
     });
 
     *state.running.lock().unwrap_or_else(|e| e.into_inner()) = Some(Running {
-        shutdown: tx,
+        task,
         port,
         advanced: advanced_flag,
         requests,

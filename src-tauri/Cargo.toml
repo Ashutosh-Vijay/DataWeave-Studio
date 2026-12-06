@@ -41,3 +41,8 @@ serde_yaml = "0.9"
 # Decode base64 multipart part bytes supplied by an MCP agent (binary-safe).
 base64 = "0.22"
 keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+
+[target.'cfg(windows)'.dependencies]
+# Mark the Local Server socket not inheritable, so a child process (the Java
+# engine) can't keep the port bound after Stop.
+socket2 = { version = "0.6", features = ["all"] }
