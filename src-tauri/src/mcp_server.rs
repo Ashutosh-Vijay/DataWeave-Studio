@@ -794,6 +794,7 @@ impl DwTools {
             None,
             input.value_trace, // value trace — every expression's real value
             Some(!self.advanced.load(Ordering::Relaxed)), // Safe mode: engine privileges off
+            None, // no saved key
         )
         .await
         .map_err(|e| rmcp::ErrorData::internal_error(e, None))?;
@@ -898,6 +899,7 @@ impl DwTools {
             "[]".to_string(),
             None, None, None, None, None, None, None, None, None, None,
             Some(!self.advanced.load(Ordering::Relaxed)),
+            None, // no saved key
         )
         .await
         .map_err(|e| rmcp::ErrorData::internal_error(e, None))?;
@@ -1919,6 +1921,7 @@ pub async fn run_batch(
             "[]".to_string(),
             None, None, None, None, None, None, None, None, None, None,
             Some(!advanced.load(Ordering::Relaxed)),
+            None, // no saved key
         )
         .await;
         let execution_time_ms = started.elapsed().as_millis();

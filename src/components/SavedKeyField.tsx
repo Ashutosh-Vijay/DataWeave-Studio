@@ -139,9 +139,9 @@ export function SavedKeyField({
       )}
 
       {savedName ? (
-        <div className="flex gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center">
           <div
-            className="flex-1 max-w-[560px] rounded-md px-3 py-2 text-[12.5px] font-mono flex items-center gap-2"
+            className="flex-1 min-w-[150px] max-w-[560px] rounded-md px-3 py-2 text-[12.5px] font-mono flex items-center gap-2"
             style={{
               background: 'color-mix(in oklch, var(--accent) 8%, transparent)',
               border: '1px solid var(--accent-border)',
@@ -181,13 +181,13 @@ export function SavedKeyField({
           )}
         </div>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input
             type={showKey ? 'text' : 'password'}
             value={value}
             onChange={(e) => onValueChange(e.target.value)}
             placeholder={algorithm === 'AES' ? 'Exactly 16, 24, or 32 chars (AES-128 / 192 / 256)' : 'Encryption key'}
-            className="flex-1 max-w-[560px] bg-surface-2 border border-line rounded-md px-3 py-2 text-[13px] text-content placeholder-content-ghost focus:border-accent focus:outline-none font-mono"
+            className="flex-1 min-w-[150px] max-w-[560px] bg-surface-2 border border-line rounded-md px-3 py-2 text-[13px] text-content placeholder-content-ghost focus:border-accent focus:outline-none font-mono"
           />
           <button onClick={() => setShowKey(!showKey)} className={ghost}>
             {showKey ? 'Hide' : 'Show'}
@@ -205,7 +205,7 @@ export function SavedKeyField({
 
       {editing && (
         <div className="space-y-1.5 rounded-md bg-surface-2 p-2.5 max-w-[720px]">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input
               autoFocus
               value={newName}
@@ -248,7 +248,7 @@ export function SavedKeyField({
       )}
 
       {naming && (
-        <div className="flex gap-2 max-w-[720px]">
+        <div className="flex flex-wrap gap-2 max-w-[720px]">
           <input
             autoFocus
             value={newName}

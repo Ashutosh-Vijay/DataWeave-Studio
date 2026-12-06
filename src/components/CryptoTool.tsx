@@ -12,6 +12,7 @@ import { invoke } from '../bridge';
 import { Icons } from './Icons';
 import { WindowControls } from './WindowControls';
 import { MiniEditor } from './MiniEditor';
+import { SavedKeyField } from './SavedKeyField';
 import { open as tauriOpen, save as tauriSave } from '@tauri-apps/plugin-dialog';
 import { toast } from './Toast';
 import {
@@ -47,11 +48,15 @@ function toolClasses(fresh = false): Promise<string> {
   return compiled;
 }
 
-async function runTool(args: object): Promise<RunResult> {
+// Stands in for a key saved in the OS keychain. The backend swaps the real key
+// in (run_dataweave's secretKeyName), so the secret never passes through the UI.
+const SAVED_KEY = '@@dwstudio-saved-key@@';
+
+async function runTool(args: object, savedKeyName: string): Promise<RunResult> {
   const call = (dir: string) => invoke<RunResult>('run_dataweave', {
     script: TOOL_SCRIPT, payload: JSON.stringify(args), payloadMimeType: 'application/json',
     attributesJson: '{}', varsJson: '{}', namedInputsJson: '[]', payloadFilePath: null,
-    classpath: [dir], timeoutMs: 0, multipartPartsJson: null,
+    classpath: [dir], timeoutMs: 0, multipartPartsJson: null, secretKeyName: savedKeyName || null,
   });
   const r = await call(await toolClasses());
   // The remembered folder was cleaned up: compile again and retry once.
@@ -59,15 +64,35 @@ async function runTool(args: object): Promise<RunResult> {
   return r;
 }
 
+// "Compute with DataWeave": the input is an expression, like
+// "id:secret:" ++ (now() as Number {unit: "seconds"}). It runs with no engine
+// privileges (no Java, files, network or environment), so an opened setup file
+// can't do more than build a string.
+async function computeInput(expr: string): Promise<{ ok: boolean; text: string }> {
+  const script = /^\s*%dw/.test(expr) ? expr : `%dw 2.0\noutput application/json\n---\n${expr}`;
+  const r = await invoke<RunResult>('run_dataweave', {
+    script, payload: '{}', payloadMimeType: 'application/json',
+    attributesJson: '{}', varsJson: '{}', namedInputsJson: '[]', payloadFilePath: null,
+    classpath: null, timeoutMs: 0, multipartPartsJson: null, sandbox: true,
+  });
+  if (r.error) return { ok: false, text: r.error };
+  try { const v = JSON.parse(r.output); return { ok: true, text: typeof v === 'string' ? v : JSON.stringify(v) }; }
+  catch { return { ok: true, text: r.output }; }
+}
+
 const SETTINGS_KEY = 'dw.cryptoTool';
 const PRESETS_KEY = 'dw.cryptoTool.presets';
-function loadSettings(): { op: CryptoOp; s: CryptoSettings; wrap: boolean } {
+const RECENT_KEY = 'dw.cryptoTool.recent';
+function loadSettings(): { op: CryptoOp; s: CryptoSettings; wrap: boolean; computeDw: boolean } {
   try {
     const v = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-    if (v?.s) return { op: v.op ?? 'encrypt', s: { ...DEFAULT_SETTINGS, ...v.s }, wrap: v.wrap ?? true };
+    if (v?.s) return { op: v.op ?? 'encrypt', s: { ...DEFAULT_SETTINGS, ...v.s }, wrap: v.wrap ?? true, computeDw: !!v.computeDw };
   } catch { /* defaults */ }
-  return { op: 'encrypt', s: DEFAULT_SETTINGS, wrap: true };
+  return { op: 'encrypt', s: DEFAULT_SETTINGS, wrap: true, computeDw: false };
 }
+
+/** A saved setup (Ctrl+S). Holds the name of a keychain key, never a key. */
+interface CryptoFile { kind: 'dwstudio-crypto'; version: 1; op: CryptoOp; settings: CryptoSettings; wrap: boolean; computeDw: boolean; input: string; savedKeyName?: string }
 
 const label = 'block text-[10px] text-content-faint uppercase tracking-wide font-medium mb-1';
 const field = 'w-full bg-surface-2 border border-line rounded-md px-2 py-1.5 text-[12px] text-content focus:outline-none focus:border-accent';
@@ -77,10 +102,17 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
   const [op, setOp] = useState<CryptoOp>(initial.op);
   const [s, setS] = useState<CryptoSettings>(initial.s);
   const [wrap, setWrap] = useState(initial.wrap);
-  // The key is never saved; it lives only while the tool is open.
+  // A typed key lives only while the tool is open. A saved one is a name; the
+  // backend reads it from the OS keychain when it runs.
   const [secret, setSecret] = useState('');
-  const [showSecret, setShowSecret] = useState(false);
+  const [savedName, setSavedName] = useState('');
   const [input, setInput] = useState('');
+  const [computeDw, setComputeDw] = useState(initial.computeDw);
+  const [computed, setComputed] = useState<{ ok: boolean; text: string } | null>(null);
+  // Bumped by Recompute, so a timestamp in the expression can be refreshed.
+  const [tick, setTick] = useState(0);
+  const [filePath, setFilePath] = useState<string | null>(null);
+  const [recent, setRecent] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } });
   // Hash and HMAC can work on a file instead of the text box.
   const [source, setSource] = useState<'text' | 'file'>('text');
   // Files and folders picked for Hash / HMAC; a folder means the files directly inside it.
@@ -94,8 +126,49 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
   const [codeOpen, setCodeOpen] = useState(false);
 
   useEffect(() => {
-    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ op, s, wrap })); } catch { /* preference only */ }
-  }, [op, s, wrap]);
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ op, s, wrap, computeDw })); } catch { /* preference only */ }
+  }, [op, s, wrap, computeDw]);
+
+  const remember = (path: string) => {
+    const next = [path, ...recent.filter((p) => p !== path)].slice(0, 6);
+    setRecent(next);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* this session only */ }
+  };
+  const saveFile = async (as = false) => {
+    let path = as ? null : filePath;
+    if (!path) {
+      const picked = await tauriSave({ defaultPath: 'encrypt-setup.json', filters: [{ name: 'Encrypt / Decrypt setup', extensions: ['json'] }] });
+      if (!picked) return;
+      path = picked;
+    }
+    const file: CryptoFile = { kind: 'dwstudio-crypto', version: 1, op, settings: s, wrap, computeDw, input, ...(savedName ? { savedKeyName: savedName } : {}) };
+    try {
+      await invoke('save_output_file', { path, content: JSON.stringify(file, null, 2) });
+      setFilePath(path);
+      remember(path);
+      toast(`Saved ${path.split(/[\\/]/).pop()}`, 'success');
+      if (secret && !savedName) toast('The typed key isn’t in the file. Save it to the keychain to have it come back with the file.', 'info');
+    } catch (e) { toast(String(e), 'error'); }
+  };
+  const openFile = async (path?: string) => {
+    if (!path) {
+      const picked = await tauriOpen({ multiple: false, directory: false, filters: [{ name: 'Encrypt / Decrypt setup', extensions: ['json'] }] });
+      if (typeof picked !== 'string') return;
+      path = picked;
+    }
+    try {
+      const f = JSON.parse(await invoke<string>('read_text_file', { path })) as CryptoFile;
+      if (f?.kind !== 'dwstudio-crypto') throw new Error('This isn’t an Encrypt / Decrypt setup file.');
+      setOp(f.op ?? 'encrypt'); setS({ ...DEFAULT_SETTINGS, ...f.settings }); setWrap(f.wrap ?? true);
+      setComputeDw(!!f.computeDw); setInput(f.input ?? ''); setSavedName(f.savedKeyName ?? ''); setSecret('');
+      setSource('text'); setResult(null); setFilePath(path); remember(path);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), 'error');
+      // A recent file that's gone or broken drops off the list.
+      const next = recent.filter((p) => p !== path); setRecent(next);
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    }
+  };
 
   // The user's own presets: settings only, never the key.
   const [ownPresets, setOwnPresets] = useState<{ name: string; s: Partial<CryptoSettings> }[]>(() => {
@@ -120,12 +193,16 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      // Ctrl+S / Ctrl+Shift+S / Ctrl+O act on this tool's setup file. App.tsx
+      // leaves them alone while [data-own-shortcuts] is on screen.
+      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); void saveFile(e.shiftKey); return; }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); void openFile(); return; }
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (codeOpen) setCodeOpen(false); else onClose();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose, codeOpen]);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }); // re-bound each render so save sees the current settings
 
   const set = (patch: Partial<CryptoSettings>) => setS((prev) => {
     const next = { ...prev, ...patch };
@@ -136,8 +213,11 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
   });
 
   const needsKey = op === 'encrypt' || op === 'decrypt' || op === 'hmac';
+  const hasKey = !!secret || !!savedName;
   const text = op === 'decrypt' ? encryptedFrom(input) : input;
   const onFile = (op === 'hash' || op === 'hmac') && source === 'file';
+  // Decrypt takes ciphertext as is; the other text modes can compute their input.
+  const dwMode = computeDw && !onFile && op !== 'decrypt';
   const hasInput = onFile ? picks.length > 0 : !!input.trim();
   const pick = async (folder: boolean) => {
     const picked = await tauriOpen({ multiple: !folder, directory: folder });
@@ -156,12 +236,21 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
   // time with a random IV; that's expected, and every one decrypts.
   useEffect(() => {
     if (!open) return;
-    if (!hasInput || (needsKey && !secret)) { setResult(null); return; }
+    if (!dwMode) setComputed(null);
+    if (!hasInput || (needsKey && !hasKey)) { setResult(null); return; }
     let stale = false;
     const t = setTimeout(async () => {
       setBusy(true);
       try {
-        const r = await runTool(toolArgs(op, s, secret, text, onFile ? picks.map((x) => x.path) : undefined));
+        let plain = text;
+        if (dwMode) {
+          const c = await computeInput(input);
+          if (stale) return;
+          setComputed(c);
+          if (!c.ok) { setResult({ ok: false, text: `The DataWeave expression didn't run:\n${c.text}` }); return; }
+          plain = c.text;
+        }
+        const r = await runTool(toolArgs(op, s, savedName ? SAVED_KEY : secret, plain, onFile ? picks.map((x) => x.path) : undefined), savedName);
         if (stale) return;
         if (r.error) { setResult({ ok: false, text: r.error }); return; }
         const out = r.output;
@@ -184,13 +273,14 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
       }
     }, 350);
     return () => { stale = true; clearTimeout(t); };
-  }, [open, op, s, secret, input, wrap, source, picks]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, op, s, secret, savedName, input, wrap, source, picks, dwMode, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const preset = presetOf(s, ownPresets);
   const presetHint = PRESETS.find((p) => p.name === preset)?.hint;
   const isOwn = ownPresets.some((p) => p.name === preset) && !PRESETS.some((p) => p.name === preset);
   const usesIv = s.mode !== 'ECB' && s.keyMode !== 'openssl';
-  const javaCode = useMemo(() => (codeOpen ? generateJava(op, s, secret) : ''), [codeOpen, op, s, secret]);
+  // A saved key stays in the keychain: the code gets a placeholder instead.
+  const javaCode = useMemo(() => (codeOpen ? generateJava(op, s, savedName ? 'YOUR_KEY_HERE' : secret) : ''), [codeOpen, op, s, secret, savedName]);
 
   if (!open) return null;
 
@@ -205,7 +295,7 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
   );
 
   return (
-    <div className="fixed inset-0 z-[90] flex flex-col bg-bg">
+    <div data-own-shortcuts className="fixed inset-0 z-[90] flex flex-col bg-bg">
       <header data-tauri-drag-region className="h-11 shrink-0 flex items-center gap-2 pl-4 pr-3 border-b border-line bg-surface">
         <button onClick={onClose} className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[12px] text-content-faint hover:text-content hover:bg-surface-2 cursor-pointer transition-colors" title="Back to workspace (Esc)">
           <Icons.ChevronRight size={12} className="rotate-180" /> Back
@@ -213,10 +303,24 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
         <div className="w-px h-4 bg-line" />
         <Icons.Secure size={15} />
         <span className="text-[13px] font-semibold text-content">Encrypt / Decrypt</span>
+        {filePath && <span className="text-[11.5px] font-mono text-content-faint truncate max-w-[220px]" title={filePath}>{filePath.split(/[\\/]/).pop()}</span>}
         <div className="ml-3 flex items-center gap-1 p-0.5 rounded-lg bg-surface-2">
           {tab('encrypt', 'Encrypt')}{tab('decrypt', 'Decrypt')}{tab('hash', 'Hash')}{tab('hmac', 'HMAC')}
         </div>
         <span className="flex-1" />
+        {recent.length > 0 && (
+          <select
+            value=""
+            onChange={(e) => { if (e.target.value) void openFile(e.target.value); }}
+            className="h-7 px-2 rounded-md text-[11.5px] bg-transparent border border-line text-content-secondary cursor-pointer hover:bg-surface-2"
+            title="Open a setup you saved before"
+          >
+            <option value="">Recent</option>
+            {recent.map((p) => <option key={p} value={p}>{p.split(/[\\/]/).pop()}</option>)}
+          </select>
+        )}
+        <button onClick={() => void openFile()} className="h-7 px-2.5 rounded-md text-[11.5px] text-content-secondary border border-line hover:bg-surface-2 cursor-pointer" title="Open a saved setup (Ctrl+O)">Open…</button>
+        <button onClick={() => void saveFile()} className="h-7 px-2.5 rounded-md text-[11.5px] text-content-secondary border border-line hover:bg-surface-2 cursor-pointer" title="Save the settings, input and saved key's name to a file (Ctrl+S). A typed key is never saved">Save</button>
         <button
           onClick={() => setCodeOpen(true)}
           className="inline-flex items-center gap-1.5 h-7 px-3 rounded-md text-[11.5px] font-semibold cursor-pointer"
@@ -354,22 +458,17 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
           </div>
           {needsKey && (
             <div>
-              <span className={label}>Secret key</span>
-              <div className="relative">
-                <input
-                  type={showSecret ? 'text' : 'password'}
-                  value={secret}
-                  onChange={(e) => setSecret(e.target.value)}
-                  placeholder="superSecretKey1234"
-                  spellCheck={false}
-                  autoComplete="off"
-                  className={`${field} font-mono pr-12`}
-                />
-                <button onClick={() => setShowSecret((v) => !v)} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10.5px] text-content-faint hover:text-content cursor-pointer">
-                  {showSecret ? 'Hide' : 'Show'}
-                </button>
-              </div>
-              <p className="text-[10.5px] text-content-ghost mt-1">Not saved anywhere. Everything runs on this computer.</p>
+              <SavedKeyField
+                value={secret}
+                onValueChange={setSecret}
+                savedName={savedName}
+                onSavedNameChange={setSavedName}
+                algorithm={op !== 'hmac' && s.keyMode === 'text' ? s.algorithm : ''}
+                onError={(m) => toast(m, 'error')}
+              />
+              <p className="text-[10.5px] text-content-ghost mt-1">
+                {savedName ? 'Read from your OS keychain each time it runs.' : 'A typed key isn’t saved. Save it to the OS keychain to pick it by name next time.'}
+              </p>
             </div>
           )}
           {(op === 'encrypt' || op === 'decrypt') && (
@@ -398,11 +497,19 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
             {(op === 'encrypt' || op === 'decrypt') && (
               <span className="text-[11.5px] font-semibold text-content">{op === 'decrypt' ? 'Encrypted payload' : 'Payload to encrypt'}</span>
             )}
-            <span className="text-[11px] text-content-ghost">
+            <span className="text-[11px] text-content-ghost truncate">
               {op === 'decrypt' ? 'The bare string, or JSON like { "encryptedBody": "…" }'
                 : onFile ? 'Files or whole folders: zip, jar, PDF… Read from disk, any size.'
+                : dwMode ? 'A DataWeave expression, e.g. "id:secret:" ++ (now() as Number {unit: "seconds"})'
                 : 'Any text: JSON, XML, a single value…'}
             </span>
+            <span className="flex-1" />
+            {!onFile && op !== 'decrypt' && (
+              <label className="shrink-0 flex items-center gap-1.5 text-[11.5px] text-content-secondary cursor-pointer select-none" title="Treat the input as DataWeave and use what it returns: timestamps, UUIDs, joined values. Runs with no file, network or Java access">
+                <input type="checkbox" checked={computeDw} onChange={(e) => setComputeDw(e.target.checked)} className="accent-[var(--accent)]" />
+                Compute with DataWeave
+              </label>
+            )}
           </div>
           {onFile ? (
             picks.length === 0 ? (
@@ -433,8 +540,17 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
               </div>
             )
           ) : (
-            <div className="flex-1 min-h-0">
-              <MiniEditor value={input} onChange={setInput} language="plaintext" height="100%" />
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="flex-1 min-h-0">
+                <MiniEditor value={input} onChange={setInput} language={dwMode ? 'dataweave' : 'plaintext'} height="100%" />
+              </div>
+              {dwMode && computed && (
+                <div className="shrink-0 flex items-center gap-2 px-3.5 py-1.5 border-t border-line-subtle bg-surface-2">
+                  <span className="text-[10px] uppercase tracking-wide text-content-faint font-medium shrink-0">{op === 'encrypt' ? 'Encrypts' : 'Uses'}</span>
+                  <span className="text-[12px] font-mono truncate flex-1 min-w-0" style={{ color: computed.ok ? 'var(--content)' : 'var(--err)' }} title={computed.text}>{computed.ok ? computed.text : 'The expression didn’t run, see the result below'}</span>
+                  <button onClick={() => setTick((n) => n + 1)} className="shrink-0 h-6 px-2 rounded text-[11px] text-content-faint hover:text-content hover:bg-surface cursor-pointer" title="Run the expression again, for a fresh timestamp">Recompute</button>
+                </div>
+              )}
             </div>
           )}
 
@@ -496,7 +612,7 @@ export function CryptoTool({ open, onClose }: { open: boolean; onClose: () => vo
               <pre className="text-[12px] font-mono whitespace-pre-wrap break-all leading-relaxed" style={{ color: result.ok ? 'var(--content)' : 'var(--err)' }}>{result.text}</pre>
             ) : (
               <div className="text-[12px] text-content-faint italic">
-                {!hasInput ? (onFile ? 'Choose files or a folder above.' : 'Paste something above.') : needsKey && !secret ? 'Type the secret key on the left.' : ''}
+                {!hasInput ? (onFile ? 'Choose files or a folder above.' : 'Paste something above.') : needsKey && !hasKey ? 'Type the secret key on the left, or pick a saved one.' : ''}
               </div>
             )}
             {(op === 'hash' || op === 'hmac') && !(onFile && rows.length > 1) && (
