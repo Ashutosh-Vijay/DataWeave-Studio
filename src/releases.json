@@ -1,5 +1,34 @@
 [
   {
+    "version": "3.8.0",
+    "date": "December 2026",
+    "headline": "Festivals, painted",
+    "highlights": [
+      {
+        "title": "Festivals, painted",
+        "desc": "On Christmas, New Year, Diwali, Holi, Halloween, Thanksgiving, Chinese New Year and Valentine's Day, the startup screen and the start screen dress up with painted decorations: a garland across the top, a scene in each corner (a tree with Santa beside it, lamps on a rangoli, a haunted house in the fog) and snow, petals or leaves falling behind the cards. The status bar gets a few small ones. Thanksgiving, Chinese New Year and Valentine's Day are new. Nothing is drawn over an editor, and Settings → Appearance turns it off or picks one for any day."
+      },
+      {
+        "title": "Encrypt / Decrypt: computed input, saved keys and setup files",
+        "desc": "Tick Compute with DataWeave to encrypt what an expression returns, like \"id:secret:\" ++ (now() as Number {unit: \"seconds\"}) for a fresh timestamp. The secret key can be saved to your OS keychain and picked by name. Ctrl+S saves the settings, input and key name to a file; Open and Recent bring it back."
+      },
+      {
+        "title": "Local Server starts with the app",
+        "only": "desktop",
+        "desc": "Tick \"Start when the app opens\" in the Local Server panel and your AI assistant can reach it without you opening the panel first."
+      },
+      {
+        "title": "Fixes",
+        "desc": "Leaving a tool and coming back no longer clears it: what you typed is still there until the app closes. Compare keeps edits made with Ignore IDs on, and Wrap now wraps both sides. A script your AI assistant runs can use Mule's p(\"key\"), and it can pass the payload, vars and attributes as plain JSON."
+      },
+      {
+        "title": "Local Server: Stop frees the port",
+        "only": "desktop",
+        "desc": "After Stop, the port stayed taken until the app closed, so Start failed. It is released straight away now."
+      }
+    ]
+  },
+  {
     "version": "3.7.1",
     "date": "November 2026",
     "headline": "Your AI assistant can check a Mule upgrade",
