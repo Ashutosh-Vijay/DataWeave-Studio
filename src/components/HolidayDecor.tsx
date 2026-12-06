@@ -35,14 +35,27 @@ function quad(p0: [number, number], c: [number, number], p1: [number, number], t
 }
 
 const CSS = `
-@keyframes hd-twinkle { 0%, 100% { opacity: .95 } 45% { opacity: .35 } 60% { opacity: 1 } }
+@keyframes hd-twinkle { 0%, 100% { opacity: .9 } 30% { opacity: .55 } 55% { opacity: 1 } 72% { opacity: .7 } }
+@keyframes hd-flicker { 0%, 80%, 100% { opacity: .95 } 83% { opacity: .12 } 86% { opacity: .8 } 88% { opacity: .2 } 92% { opacity: 1 } }
+@keyframes hd-glint { 0%, 70%, 100% { opacity: 0; transform: scale(.4) } 80% { opacity: 1; transform: scale(1) } 90% { opacity: .2; transform: scale(.6) } }
 @keyframes hd-sway { 0%, 100% { transform: rotate(-5deg) } 50% { transform: rotate(5deg) } }
 @keyframes hd-sway-sm { 0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) } }
 .hd-glow { animation: hd-twinkle var(--d) ease-in-out var(--l) infinite; }
+.hd-flick { animation: hd-flicker var(--d) linear var(--l) infinite; }
+.hd-glint { transform-box: fill-box; transform-origin: center; animation: hd-glint var(--d) ease-in-out var(--l) infinite; }
 .hd-sway { transform-box: view-box; animation: hd-sway var(--d) ease-in-out var(--l) infinite; }
 .hd-sway-sm { transform-box: view-box; animation: hd-sway-sm var(--d) ease-in-out var(--l) infinite; }
-@media (prefers-reduced-motion: reduce) { .hd-glow, .hd-sway, .hd-sway-sm { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hd-glow, .hd-flick, .hd-glint, .hd-sway, .hd-sway-sm { animation: none; } }
 `;
+
+/** The classic mix: mostly warm white and amber, some red and soft green. */
+const BULBS = [
+  { core: '#fffaf0', mid: '#ffe3a8', edge: '#c8902c', halo: '255,214,150', weight: 0.34 },
+  { core: '#fff1cc', mid: '#ffbd48', edge: '#b06812', halo: '255,168,58', weight: 0.26 },
+  { core: '#ffe1dc', mid: '#ff4f45', edge: '#8c1010', halo: '255,76,64', weight: 0.22 },
+  { core: '#eaffec', mid: '#62d27c', edge: '#1d6a32', halo: '96,218,124', weight: 0.18 },
+];
+const pickBulb = (x: number) => { let acc = 0; for (let i = 0; i < BULBS.length; i++) { acc += BULBS[i].weight; if (x < acc) return i; } return 0; };
 
 export function HolidayDecor({ variant }: { variant: Variant }) {
   const { isDark } = useTheme();
@@ -70,39 +83,37 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
   // Lights hang in the band above the card; with no room, they stay away.
   const sagRoom = top - 34;
   const pal = isDark
-    ? { wire: '#2b2620', bulb: '#ffd27a', core: '#fff4d6', halo: '255,186,84', star1: '#ffe9a8', star2: '#c8902a', snow1: '#ffffff', snow2: '#cfdcec', snowEdge: 'rgba(0,0,0,0)', shadow: 'rgba(0,0,0,.55)' }
-    : { wire: '#5a4a3b', bulb: '#f2a531', core: '#fff1cc', halo: '230,150,40', star1: '#f6d067', star2: '#a8721a', snow1: '#ffffff', snow2: '#c7d4e4', snowEdge: 'rgba(96,118,150,.55)', shadow: 'rgba(52,72,104,.30)' };
+    ? { wire: '#2b2620', star1: '#ffe9a8', star2: '#c8902a', snow1: '#ffffff', snow2: '#cfdcec', snowEdge: 'rgba(0,0,0,0)', shadow: 'rgba(0,0,0,.55)', lip: 'rgba(150,175,210,.35)', drift: ['#ffffff', '#f7f9fd', '#d9e4f1'], driftEdge: 'rgba(0,0,0,0)' }
+    : { wire: '#5a4a3b', star1: '#f6d067', star2: '#a8721a', snow1: '#ffffff', snow2: '#c7d4e4', snowEdge: 'rgba(96,118,150,.55)', shadow: 'rgba(52,72,104,.30)', lip: 'rgba(110,135,170,.32)', drift: ['#ffffff', '#fbfcfe', '#e1e9f3'], driftEdge: 'rgba(118,142,176,.38)' };
 
   // Festoons, the way lights are really hung: scallops between hanging points
-  // along the top, a second strand offset by half a scallop and hung lower.
+  // along the top, a shallow strand and a deep one from the same points. Each
+  // scallop gets its own sag, so the strands don't mirror each other.
   const lights = useMemo(() => {
     if (w < 900 || sagRoom < 50) return null;
     const r = rng(7);
     const left = gutter > 140 ? corner * 0.72 : 30;
     const right = w - left;
     const depth = Math.min(sagRoom, 104);
-    const span = right - left;
-    const n = Math.max(2, Math.round(span / 440));
-    const step = span / n;
-    const strands: { d: string; bulbs: { x: number; y: number; a: number; d: string; l: string; big: boolean }[]; stars: { x: number; y: number; len: number; d: string; l: string }[] }[] = [];
-    for (const [shift, sag, y0] of [[0, depth * 0.5, 3], [0, depth * 0.95, 3]] as const) {
+    const n = Math.max(2, Math.round((right - left) / 440));
+    const step = (right - left) / n;
+    type Bulb = { x: number; y: number; a: number; d: string; l: string; big: boolean; c: number; flick: boolean };
+    const strands: { d: string; bulbs: Bulb[]; stars: { x: number; y: number; len: number; d: string; l: string }[] }[] = [];
+    for (const [k0, k1, phase] of [[0.4, 0.58, 0], [0.84, 1, 0.5]] as const) {
       let d = '';
-      const bulbs: (typeof strands)[number]['bulbs'] = [];
+      const bulbs: Bulb[] = [];
       const stars: (typeof strands)[number]['stars'] = [];
-      const starts = Array.from({ length: n + (shift ? 1 : 0) }, (_, i) => left + (i - shift) * step);
-      for (const x0 of starts) {
-        const xa = Math.max(left - (shift ? step / 2 : 0), x0), xb = Math.min(right + (shift ? step / 2 : 0), x0 + step);
-        if (xb - xa < 40) continue;
-        const p0: [number, number] = [xa, y0], p1: [number, number] = [xb, y0];
-        const c: [number, number] = [(xa + xb) / 2, y0 + sag * 2];
+      for (let i = 0; i < n; i++) {
+        const xa = left + i * step, xb = xa + step, y0 = 3;
+        const sag = depth * (k0 + r() * (k1 - k0));
+        const c: [number, number] = [(xa + xb) / 2 + (r() - 0.5) * step * 0.12, y0 + sag * 2];
         d += `M${xa},${y0} Q${c[0]},${c[1]} ${xb},${y0} `;
-        const k = Math.floor((xb - xa) / 36);
+        const k = Math.floor(step / 36);
         for (let j = 1; j < k; j++) {
-          const q = quad(p0, c, p1, j / k);
-          bulbs.push({ x: q.x, y: q.y, a: (Math.atan2(q.dy, q.dx) * 180) / Math.PI + 90, d: `${2.4 + r() * 3.4}s`, l: `-${r() * 5}s`, big: r() > 0.85 });
+          const q = quad([xa, y0], c, [xb, y0], Math.min(0.97, (j + phase) / k));
+          bulbs.push({ x: q.x, y: q.y, a: (Math.atan2(q.dy, q.dx) * 180) / Math.PI + 90, d: `${5 + r() * 4}s`, l: `-${r() * 9}s`, big: r() > 0.85, c: pickBulb(r()), flick: r() > 0.88 });
         }
-        // A star hangs from each hanging point of the upper strand.
-        if (sag < depth * 0.6 && x0 > left) stars.push({ x: x0, y: y0 + 1, len: 16 + r() * 22, d: `${3.5 + r() * 2}s`, l: `-${r() * 4}s` });
+        if (!phase && i > 0) stars.push({ x: xa, y: y0 + 1, len: 16 + r() * 22, d: `${3.5 + r() * 2}s`, l: `-${r() * 4}s` });
       }
       strands.push({ d, bulbs, stars });
     }
@@ -110,33 +121,50 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
   }, [w, sagRoom, gutter, corner]);
 
   const bough = useMemo(() => (corner < 80 ? null : drawBough(variant)), [corner, variant]);
+
+  // Snow piled at the bottom: deep against both corners, a long low wind-shaped
+  // bank between (several slow waves, not a row of puffs), glints on top.
   const drift = useMemo(() => {
     if (w < 400) return null;
     const r = rng(11);
-    let d = `M0,${h} L0,${h - 14}`;
-    for (let x = 0; x < w; x += 40 + r() * 60) {
-      const nx = Math.min(w, x + 40 + r() * 70);
-      d += ` Q${(x + nx) / 2},${h - 20 - r() * 18} ${nx},${h - 10 - r() * 8}`;
-    }
-    return `${d} L${w},${h} Z`;
+    const pile = Math.min(56, h * 0.07);
+    // soft clumps along the bank, so its top isn't one clean curve
+    const clumps = Array.from({ length: Math.round(w / 90) }, () => ({ x: r() * w, s: 8 + r() * 16, hgt: 2.5 + r() * 4.5 }));
+    const surf = (x: number) => 12 + 4.5 * Math.sin(x / 181 + 0.5) + 3 * Math.sin(x / 67 + 1.7) + 1.2 * Math.sin(x / 13 + 0.4) + 0.7 * Math.sin(x / 6.1)
+      + clumps.reduce((acc, c) => acc + c.hgt * Math.exp(-(((x - c.x) / c.s) ** 2)), 0)
+      + pile * Math.exp(-((x / 150) ** 2)) + pile * 0.85 * Math.exp(-(((w - x) / 150) ** 2));
+    const pts: [number, number][] = [];
+    for (let x = 0; x <= w; x += 3) pts.push([x, h - surf(x)]);
+    if (pts[pts.length - 1][0] < w) pts.push([w, h - surf(w)]);
+    const edge = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const glints = Array.from({ length: Math.round(w / 45) }, () => {
+      const x = r() * w;
+      return { x, y: h - surf(x) + 3 + r() * Math.max(4, surf(x) - 8), s: 1.6 + r() * 2.2, d: `${4 + r() * 5}s`, l: `-${r() * 9}s` };
+    });
+    return { edge, fill: `${edge} L${w},${h} L0,${h} Z`, glints };
   }, [w, h]);
 
   return (
     <div ref={box} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden>
       <style>{CSS}</style>
+      {w > 0 && <Snowfall w={w} h={h} dark={isDark} />}
       {w > 0 && (
         <svg width={w} height={h} className="absolute inset-0">
           <defs>
-            <radialGradient id="hd-halo">
-              <stop offset="0" stopColor={`rgba(${pal.halo},.75)`} />
-              <stop offset=".45" stopColor={`rgba(${pal.halo},.22)`} />
-              <stop offset="1" stopColor={`rgba(${pal.halo},0)`} />
-            </radialGradient>
-            <radialGradient id="hd-bulb" cx=".4" cy=".35">
-              <stop offset="0" stopColor={pal.core} />
-              <stop offset=".6" stopColor={pal.bulb} />
-              <stop offset="1" stopColor={pal.star2} />
-            </radialGradient>
+            {BULBS.map((b, i) => (
+              <g key={i}>
+                <radialGradient id={`hd-halo-${i}`}>
+                  <stop offset="0" stopColor={`rgba(${b.halo},${isDark ? 0.8 : 0.6})`} />
+                  <stop offset=".45" stopColor={`rgba(${b.halo},${isDark ? 0.25 : 0.18})`} />
+                  <stop offset="1" stopColor={`rgba(${b.halo},0)`} />
+                </radialGradient>
+                <radialGradient id={`hd-bulb-${i}`} cx=".4" cy=".35">
+                  <stop offset="0" stopColor={b.core} />
+                  <stop offset=".6" stopColor={b.mid} />
+                  <stop offset="1" stopColor={b.edge} />
+                </radialGradient>
+              </g>
+            ))}
             <linearGradient id="hd-star" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0" stopColor={pal.star1} />
               <stop offset="1" stopColor={pal.star2} />
@@ -144,6 +172,11 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
             <linearGradient id="hd-snow" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor={pal.snow1} />
               <stop offset="1" stopColor={pal.snow2} />
+            </linearGradient>
+            <linearGradient id="hd-drift" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor={pal.drift[0]} />
+              <stop offset=".55" stopColor={pal.drift[1]} />
+              <stop offset="1" stopColor={pal.drift[2]} />
             </linearGradient>
             <filter id="hd-soft" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="4" /></filter>
           </defs>
@@ -158,11 +191,11 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
                 </g>
               ))}
               {s.bulbs.map((b, k) => (
-                <g key={k}>
-                  <circle cx={b.x} cy={b.y + 5} r={b.big ? 15 : 11} fill="url(#hd-halo)" className="hd-glow" style={{ ['--d' as string]: b.d, ['--l' as string]: b.l }} />
+                <g key={k} className={b.flick ? 'hd-flick' : 'hd-glow'} style={{ ['--d' as string]: b.flick ? `${8 + (k % 5)}s` : b.d, ['--l' as string]: b.l }}>
+                  <circle cx={b.x} cy={b.y + 5} r={b.big ? 16 : 12} fill={`url(#hd-halo-${b.c})`} />
                   <g transform={`rotate(${b.a} ${b.x} ${b.y})`}>
                     <rect x={b.x - 1.6} y={b.y - 1} width={3.2} height={3.4} rx={0.6} fill={pal.wire} />
-                    <ellipse cx={b.x} cy={b.y + 5.4} rx={b.big ? 3 : 2.4} ry={b.big ? 4.2 : 3.4} fill="url(#hd-bulb)" />
+                    <ellipse cx={b.x} cy={b.y + 5.4} rx={b.big ? 3 : 2.5} ry={b.big ? 4.3 : 3.5} fill={`url(#hd-bulb-${b.c})`} />
                   </g>
                 </g>
               ))}
@@ -178,14 +211,97 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
 
           {drift && (
             <>
-              <path d={drift} transform="translate(0,-3)" fill={pal.shadow} filter="url(#hd-soft)" />
-              <path d={drift} fill="url(#hd-snow)" stroke={pal.snowEdge} strokeWidth={1} />
+              <path d={drift.fill} fill="url(#hd-drift)" />
+              {/* a faint cool shade just under the lip gives the bank volume; on
+                  Paper a hairline edge keeps white snow from melting into the page */}
+              <path d={drift.edge} fill="none" stroke={pal.lip} strokeWidth={5} transform="translate(0,6)" filter="url(#hd-soft)" opacity={0.7} />
+              <path d={drift.edge} fill="none" stroke={pal.driftEdge} strokeWidth={0.9} />
+              {drift.glints.map((g, i) => (
+                <path key={i} d={`M${g.x},${g.y - g.s} L${g.x + g.s * 0.3},${g.y} L${g.x},${g.y + g.s} L${g.x - g.s * 0.3},${g.y}Z M${g.x - g.s},${g.y} L${g.x},${g.y + g.s * 0.3} L${g.x + g.s},${g.y} L${g.x},${g.y - g.s * 0.3}Z`}
+                  fill={isDark ? '#ffffff' : '#9fb6d4'} className="hd-glint" style={{ ['--d' as string]: g.d, ['--l' as string]: g.l }} />
+              ))}
             </>
           )}
         </svg>
       )}
     </div>
   );
+}
+
+/**
+ * Falling snow across the screen, BEHIND the content (this layer sits under
+ * the card), so it passes behind text and boxes, never over them. Soft round flakes in
+ * three depths, the near ones bigger and faster, plus a few slowly turning
+ * crystals; every flake drifts sideways on its own slow sine. Drawn from
+ * pre-rendered sprites on a canvas at ~30fps, paused when the window is hidden,
+ * and not at all with reduced motion.
+ */
+function Snowfall({ w, h, dark }: { w: number; h: number; dark: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d')!;
+    ctx.scale(dpr, dpr);
+    const tint = dark ? '255,255,255' : '120,145,180';
+    const sprite = (draw: (c: CanvasRenderingContext2D, s: number) => void, s: number) => {
+      const c = document.createElement('canvas'); c.width = c.height = s * dpr;
+      const g = c.getContext('2d')!; g.scale(dpr, dpr); draw(g, s); return c;
+    };
+    const dots = [5, 8, 12].map((s) => sprite((g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, `rgba(${tint},1)`); gr.addColorStop(0.5, `rgba(${tint},.75)`); gr.addColorStop(1, `rgba(${tint},0)`);
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }, s));
+    const crystal = sprite((g, s) => {
+      g.translate(s / 2, s / 2); g.strokeStyle = `rgba(${tint},.95)`; g.lineWidth = 1.1; g.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        g.rotate(Math.PI / 3);
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s * 0.42);
+        g.moveTo(0, -s * 0.22); g.lineTo(-s * 0.1, -s * 0.31); g.moveTo(0, -s * 0.22); g.lineTo(s * 0.1, -s * 0.31);
+        g.stroke();
+      }
+    }, 18);
+    const count = Math.min(220, Math.round((w * h) / 8500));
+    type F = { x: number; y: number; depth: number; vy: number; amp: number; f: number; ph: number; crystal: boolean; rot: number; vr: number; a: number };
+    const spawnX = () => Math.random() * w;
+    const make = (y: number): F => {
+      const depth = Math.random() < 0.5 ? 0 : Math.random() < 0.6 ? 1 : 2;
+      return { x: spawnX(), y, depth, vy: [16, 26, 40][depth] * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22, f: 0.25 + Math.random() * 0.5,
+        ph: Math.random() * 6.3, crystal: Math.random() < 0.12, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.6, a: [0.45, 0.7, 0.95][depth] };
+    };
+    const flakes = Array.from({ length: count }, () => make(Math.random() * h));
+    let raf = 0, last = performance.now(), acc = 0;
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      acc += now - last; last = now;
+      if (acc < 33) return;
+      const dt = Math.min(0.1, acc / 1000); acc = 0;
+      ctx.clearRect(0, 0, w, h);
+      const t = now / 1000;
+      for (const p of flakes) {
+        p.y += p.vy * dt; p.rot += p.vr * dt;
+        if (p.y > h + 10) Object.assign(p, make(-10));
+        const x = p.x + Math.sin(t * p.f + p.ph) * p.amp;
+        ctx.globalAlpha = p.a;
+        if (p.crystal) {
+          const s = 12 + p.depth * 3;
+          ctx.save(); ctx.translate(x, p.y); ctx.rotate(p.rot); ctx.drawImage(crystal, -s / 2, -s / 2, s, s); ctx.restore();
+        } else {
+          const s = [5, 8, 12][p.depth];
+          ctx.drawImage(dots[p.depth], x - s / 2, p.y - s / 2, s, s);
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+    const onVis = () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+    raf = requestAnimationFrame(frame);
+    document.addEventListener('visibilitychange', onVis);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); };
+  }, [w, h, dark]);
+  return <canvas ref={ref} className="absolute inset-0" style={{ width: w, height: h }} />;
 }
 
 /** A holly leaf along +x: a lens with three spikes each side, tip at (30,0). */
@@ -327,5 +443,93 @@ function boughSvg(b: Bough, pal: { snow1: string; snow2: string; snowEdge: strin
       <path d={b.cap} fill="url(#hd-snow)" stroke={pal.snowEdge} strokeWidth={1} />
       {b.icicles.map((d, i) => <path key={`i${i}`} d={d} fill={pal.snow2} opacity={0.9} />)}
     </g>
+  );
+}
+
+/**
+ * Snow settling on top of the welcome screen's boxes and logo ([data-snow]):
+ * a lumpy ledge on each top edge that builds up over the first minute, the
+ * way snow settles. It lies above the content but only over the top edge,
+ * which is padding, so no text is ever covered.
+ */
+export function SnowLedges() {
+  const { isDark } = useTheme();
+  const box = useRef<HTMLDivElement>(null);
+  const [rects, setRects] = useState<{ x: number; y: number; w: number; logo: boolean }[]>([]);
+  useEffect(() => {
+    const el = box.current;
+    const root = el?.parentElement;
+    if (!el || !root) return;
+    const measure = () => {
+      const o = el.getBoundingClientRect();
+      setRects([...root.querySelectorAll<HTMLElement>('[data-snow]')].map((n) => {
+        const b = n.getBoundingClientRect();
+        const logo = n.dataset.snow === 'logo';
+        // The logo is a glyph with air around it: settle on the letter, not the image box.
+        return logo
+          ? { x: b.left - o.left + b.width * 0.2, y: b.top - o.top + b.height * 0.27, w: b.width * 0.6, logo }
+          : { x: b.left - o.left, y: b.top - o.top, w: b.width, logo };
+      }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    root.querySelectorAll('[data-snow]').forEach((n) => ro.observe(n));
+    return () => ro.disconnect();
+  }, []);
+  const ledges = useMemo(() => {
+    const r = rng(17);
+    return rects.map((b) => {
+      const hmax = b.logo ? 6 : Math.min(12, 6 + b.w / 80);
+      const inset = b.logo ? 0 : 3;
+      const x0 = b.x + inset, x1 = b.x + b.w - inset, base = b.y + (b.logo ? 1 : 2.5);
+      // Soft, not jagged: a few gentle mounds joined by curves (straight
+      // segments between random heights looked like torn paper).
+      const n = Math.max(3, Math.round((x1 - x0) / 42));
+      const pts: [number, number][] = [[x0, base]];
+      for (let i = 1; i < n; i++) {
+        const t = i / n;
+        pts.push([x0 + (x1 - x0) * t, base - hmax * Math.pow(Math.sin(Math.PI * t), 0.4) * (0.6 + r() * 0.5)]);
+      }
+      pts.push([x1, base]);
+      let top = `M${x0},${base}`;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const [px, py] = pts[i], [qx, qy] = pts[i + 1];
+        top += ` Q${px.toFixed(1)},${py.toFixed(1)} ${((px + qx) / 2).toFixed(1)},${((py + qy) / 2).toFixed(1)}`;
+      }
+      top += ` Q${x1 - 1},${base - 1} ${x1},${base}`;
+      // underside hugs the edge, with one or two soft sags over the card
+      let under = '';
+      const sags = b.logo ? [] : [0.2 + r() * 0.25, 0.6 + r() * 0.25].filter(() => r() > 0.35);
+      under += ` L${x1},${base + 1}`;
+      for (const t of sags.sort((p, q) => q - p)) {
+        const sx = x0 + (x1 - x0) * t, sw = 6 + r() * 6, dep = 2 + r() * 2.5;
+        under += ` L${(sx + sw).toFixed(1)},${base + 1} Q${sx.toFixed(1)},${(base + 1 + dep * 2).toFixed(1)} ${(sx - sw).toFixed(1)},${base + 1}`;
+      }
+      under += ` L${x0},${base + 1}`;
+      return { d: top + under + ' Z', d0: `${35 + r() * 30}s`, l0: `${r() * 6}s` };
+    });
+  }, [rects]);
+  return (
+    <div ref={box} className="absolute inset-0 pointer-events-none" style={{ zIndex: 1 }} aria-hidden>
+      <style>{`
+@keyframes hd-settle { from { transform: scaleY(.08) } to { transform: scaleY(1) } }
+.hd-settle { transform-box: fill-box; transform-origin: 50% 100%; animation: hd-settle var(--d) cubic-bezier(.2,.6,.3,1) var(--l) both; }
+@media (prefers-reduced-motion: reduce) { .hd-settle { animation: none; } }
+`}</style>
+      <svg className="absolute inset-0 w-full h-full overflow-visible">
+        <defs>
+          <linearGradient id="hd-ledge" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ffffff" />
+            <stop offset=".5" stopColor={isDark ? '#f4f7fb' : '#f6f9fc'} /><stop offset="1" stopColor={isDark ? '#d6e1ee' : '#cfdbe9'} />
+          </linearGradient>
+          <filter id="hd-ledge-shadow" x="-5%" y="-50%" width="110%" height="250%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.2" floodColor={isDark ? '#000' : '#3c5478'} floodOpacity={isDark ? 0.6 : 0.38} /></filter>
+        </defs>
+        {ledges.map((l, i) => (
+          <path key={i} d={l.d} className="hd-settle" fill="url(#hd-ledge)" stroke={isDark ? 'none' : 'rgba(118,142,176,.45)'} strokeWidth={0.7}
+            filter="url(#hd-ledge-shadow)" style={{ ['--d' as string]: l.d0, ['--l' as string]: l.l0 }} />
+        ))}
+      </svg>
+    </div>
   );
 }

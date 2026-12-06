@@ -2,7 +2,7 @@ import { kbd } from '../shortcuts';
 import { Icons } from './Icons';
 import { logoUrl } from '../assets';
 import { SeasonalEffects } from './SeasonalEffects';
-import { HolidayDecor } from './HolidayDecor';
+import { HolidayDecor, SnowLedges } from './HolidayDecor';
 import { Season } from '../seasons';
 import type { Tool } from './ToolsLauncher';
 
@@ -53,18 +53,19 @@ export function EmptyState({
       {season && (
         <>
           <div className="absolute inset-y-0 left-0 pointer-events-none" style={{ width: gutter }}>
-            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
+            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman' && k !== 'snow') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
           </div>
           <div className="absolute inset-y-0 right-0 pointer-events-none" style={{ width: gutter }}>
-            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
+            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman' && k !== 'snow') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
           </div>
           {/* Christmas and New Year dress the whole screen: lights above the
-              card, pine corners, a drift. The gutters keep the weather (snow, New Year sparks), not the old figures. */}
+              card, pine corners, a drift. HolidayDecor brings its own snow; the gutters keep only New Year's sparks. */}
           {decorated && <HolidayDecor variant={season.id as 'christmas' | 'newyear'} />}
         </>
       )}
       <div data-empty-card className="relative text-center max-w-[640px] px-6 py-10">
         <img
+          data-snow="logo"
           src={logoUrl}
           alt="DataWeave Studio"
           width="64"
@@ -80,6 +81,7 @@ export function EmptyState({
 
         {showResume && (
           <button
+            data-snow
             onClick={onResumeLast}
             className="inline-flex items-center gap-2 mb-5 px-3.5 h-9 rounded-md cursor-pointer transition-colors border"
             style={{
@@ -101,6 +103,7 @@ export function EmptyState({
         )}
 
         <button
+          data-snow
           onClick={onOpenAcademy}
           className="w-full mb-2.5 flex items-center gap-3 px-4 py-3 rounded-lg border text-left cursor-pointer transition-colors"
           style={{ borderColor: 'var(--accent-border)', background: 'var(--accent-dim)' }}
@@ -134,6 +137,8 @@ export function EmptyState({
           Or take the 60-second tour →
         </button>
       </div>
+      {/* Snow settling on the boxes and the logo: above the content, on top edges only. */}
+      {decorated && <SnowLedges />}
     </div>
   );
 }
@@ -141,6 +146,7 @@ export function EmptyState({
 function Card({ icon, label, desc, shortcut, onClick }: { icon: React.ReactNode; label: string; desc: string; shortcut: string; onClick: () => void }) {
   return (
     <button
+      data-snow
       onClick={onClick}
       className="text-left p-3.5 bg-surface border border-line rounded-[9px] cursor-pointer hover:border-accent-border hover:bg-surface-2 transition-colors"
     >
