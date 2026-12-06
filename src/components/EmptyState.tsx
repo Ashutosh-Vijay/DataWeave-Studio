@@ -47,20 +47,21 @@ export function EmptyState({
   // side — they are hundreds of pixels of nothing, and nothing is exactly what
   // decoration needs. The card keeps its own clear air.
   const gutter = 'calc(50% - 400px)';
-  const decorated = season?.id === 'christmas' || season?.id === 'newyear';
+  const snowy = season?.id === 'christmas' || season?.id === 'newyear';
+  const decorated = snowy || season?.id === 'diwali';
   return (
     <div className="flex-1 flex items-center justify-center bg-bg overflow-auto relative">
       {season && (
         <>
           <div className="absolute inset-y-0 left-0 pointer-events-none" style={{ width: gutter }}>
-            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman' && k !== 'snow') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
+            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman' && k !== 'snow' && k !== 'diyas') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
           </div>
           <div className="absolute inset-y-0 right-0 pointer-events-none" style={{ width: gutter }}>
-            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman' && k !== 'snow') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
+            <SeasonalEffects variants={decorated ? season.effects.filter((k) => k !== 'tree' && k !== 'snowman' && k !== 'snow' && k !== 'diyas') : season.effects} intensity={decorated ? 'chrome' : 'full'} />
           </div>
           {/* Christmas and New Year dress the whole screen: lights above the
               card, pine corners, a drift. HolidayDecor brings its own snow; the gutters keep only New Year's sparks. */}
-          {decorated && <HolidayDecor variant={season.id as 'christmas' | 'newyear'} />}
+          {decorated && <HolidayDecor variant={season.id as 'christmas' | 'newyear' | 'diwali'} />}
         </>
       )}
       <div data-empty-card className="relative text-center max-w-[640px] px-6 py-10">
@@ -138,7 +139,7 @@ export function EmptyState({
         </button>
       </div>
       {/* Snow settling on the boxes and the logo: above the content, on top edges only. */}
-      {decorated && <SnowLedges />}
+      {snowy && <SnowLedges />}
     </div>
   );
 }

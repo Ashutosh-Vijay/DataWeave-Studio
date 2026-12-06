@@ -1,9 +1,9 @@
 /**
- * Christmas / New Year dressing for the welcome screen, built from painted
- * stickers (public/holiday/*.webp, cut from ChatGPT image sheets): a lantern
- * garland and strings of lights across the top, snowy pine branches in the top
- * corners, a decorated tree and a snowman with gifts standing in a bank of snow
- * at the bottom, snowflakes falling, and snow settling on the cards and logo.
+ * Festival dressing for the welcome screen (Christmas, New Year, Diwali), built
+ * from painted stickers (public/holiday/*.webp, cut from ChatGPT image sheets).
+ * Christmas: a lantern garland and lights, snowy pine corners, a tree and a
+ * snowman in a bank of snow, snow falling and settling on the cards and logo.
+ * Diwali: marigold torans, paper lanterns, lamps on a rangoli, flowers falling.
  *
  * The images are the art; the code only places, sizes, flips and varies them
  * to fit the window, and moves them (twinkle, sway, fall, settle). Everything
@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../ThemeContext';
 import { holidayUrl } from '../assets';
 
-type Variant = 'christmas' | 'newyear';
+type Variant = 'christmas' | 'newyear' | 'diwali';
 
 /** Natural size of each sticker in public/holiday. */
 const SZ = {
@@ -28,6 +28,10 @@ const SZ = {
   nyCornerL: [258, 300], nyCornerR: [273, 300], nyGarland: [832, 198], nyClock: [300, 267], nyBalloons: [213, 330], nyBucket: [234, 280],
   nyPoppers: [208, 260], nyGifts: [320, 147], nyHat: [146, 170], nyBanner: [460, 181], nyStar: [90, 85], nyFlakeGold: [85, 90],
   nyStreamGold: [65, 90], nyStreamBlue: [73, 90], nySwagA: [700, 258], nySwagB: [685, 300], nySnowman: [256, 340],
+  // Diwali: marigolds, brass and lamps
+  dwDiyas: [380, 207], dwRangoli: [594, 412], dwKandil: [216, 440], dwToran: [640, 316], dwSweets: [340, 240], dwKalash: [320, 311],
+  dwLamp: [358, 460], dwLotus: [420, 230], dwDiyasB: [380, 179], dwMandala: [520, 416], dwKandilB: [278, 440], dwToranB: [560, 247],
+  dwMariO: [90, 90], dwMariY: [78, 84], dwFlower: [76, 72],
 } as const;
 type Name = keyof typeof SZ;
 
@@ -114,7 +118,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
 
   const scene = useMemo(() => {
     if (!w || !h) return null;
-    const r = rng(variant === 'christmas' ? 7 : 9);
+    const r = rng(variant === 'christmas' ? 7 : variant === 'newyear' ? 9 : 11);
     const pieces: Piece[] = [];
     const front: Piece[] = [];
 
@@ -160,7 +164,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         pieces.push({ ...p, x: w - p.x - p.w, flip: true, fx: p.n === 'branch' ? F.snow : F.obj, l: p.cls ? '-2.3s' : undefined });
       }
     }
-    } else {
+    } else if (variant === 'newyear') {
       // ── New Year, top: the bell garland in the middle, star swags either side ──
       if (w >= 900 && room >= 60) {
         const gh = Math.min(room + 4, 118), gw = (gh * SZ.nyGarland[0]) / SZ.nyGarland[1];
@@ -195,16 +199,50 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
         const lw = Math.min(gutter * 0.42, 150);
         pieces.push({ n: 'nyBalloons', x: w - gutter / 2 - lw / 2, y: h * 0.2, w: lw, fx: F.obj, cls: 'hd-bob', d: '5.2s', l: '-2s', o: '50% 100%' });
       }
+    } else {
+      // ── Diwali, top: marigold torans from edge to edge, the big one in the middle ──
+      if (w >= 900 && room >= 60) {
+        const gh = Math.min(room + 6, 132), gw = (gh * SZ.dwToran[0]) / SZ.dwToran[1];
+        const gx = (w - gw) / 2;
+        const sh = Math.min(92, room * 0.72);
+        const fill = (from: number, to: number, side: number) => {
+          const span = to - from;
+          if (span < 120) return;
+          const n = Math.max(1, Math.round(span / (sh * 2.27 * 0.9)));
+          const sw = span / (n * 0.9 + 0.1);
+          for (let i = 0; i < n; i++) pieces.push({ n: (i + side) % 2 ? 'dwToran' : 'dwToranB', x: from + i * sw * 0.9, y: -3 + r() * 4, w: sw, flip: r() > 0.5, fx: F.light });
+        };
+        fill(-10, gx + 14, 0);
+        fill(gx + gw - 14, w + 10, 1);
+        pieces.push({ n: 'dwToran', x: gx, y: -gh * 0.05, w: gw, fx: F.light });
+      }
+      // paper lanterns hanging in the gutters, turning a little in the air
+      if (gutter > 170 && h > 600) {
+        const kh = Math.min(230, h * 0.28, gutter * 0.62), y0 = Math.max(24, Math.min(room, 92) * 0.5);
+        const hang = (n: Name, cx: number, hgt: number, y: number, d: string, l: string) => {
+          const ww = (hgt * SZ[n][0]) / SZ[n][1];
+          pieces.push({ n, x: cx - ww / 2, y, w: ww, fx: F.light, cls: 'hd-sway-sm', d, l, o: '50% 0%' });
+        };
+        hang('dwKandil', gutter * 0.36, kh, y0, '5.4s', '-1s');
+        hang('dwKandilB', gutter * 0.78, kh * 0.6, y0 + 4, '4.6s', '-3s');
+        hang('dwKandilB', w - gutter * 0.36, kh, y0, '5.8s', '-2.4s');
+        hang('dwKandil', w - gutter * 0.78, kh * 0.6, y0 + 4, '4.8s', '-0.6s');
+      }
+      // a mandala rising from the bottom edge under the card
+      if (top > 80) {
+        const mw = Math.min(340, w * 0.24), show = Math.min(top * 0.62, hOf('dwMandala', mw) * 0.36);
+        pieces.push({ n: 'dwMandala', x: (w - mw) / 2, y: h - show, w: mw, fx: F.obj });
+      }
     }
 
     // ── Bottom: a bank of snow mounds, deep in the corners ──
     const H = (x: number) => 40 + 58 * Math.exp(-((x / 190) ** 2)) + 50 * Math.exp(-(((w - x) / 190) ** 2));
-    const ground = (x: number) => h - H(x) * 0.55;
+    const ground = (x: number) => (variant === 'diwali' ? h - 30 : h - H(x) * 0.55);
     // Two rows, so it reads as one bank and not a row of clouds: big mounds
     // behind, sunk low so their round bottoms never show, smaller ones in front
     // at uneven spacing and sizes.
     const bank: Piece[] = [];
-    for (const [k, sink, stepK] of [[1.45, 0.62, 0.5], [1, 0.74, 0.38]] as const) {
+    if (variant !== 'diwali') for (const [k, sink, stepK] of [[1.45, 0.62, 0.5], [1, 0.74, 0.38]] as const) {
       for (let x = -90 - r() * 60; x < w + 90;) {
         const mh = H(x) * k * (0.75 + r() * 0.5), mw = (mh * SZ.mound[0]) / SZ.mound[1];
         bank.push({ n: 'mound', x: x - mw * 0.25, y: h - mh * sink, w: mw, flip: r() > 0.5, fx: F.snow });
@@ -212,6 +250,11 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       }
     }
     const glints: Piece[] = Array.from({ length: Math.round(w / 230) }, () => {
+      // Diwali has no snow to glint on: the sparkles hang in the air above the lamps
+      if (variant === 'diwali') {
+        const x = r() * Math.max(60, gutter - 30) + (r() > 0.5 ? w - gutter + 15 : 15);
+        return { n: 'sparkle' as Name, x, y: h - 70 - r() * 230, w: 12 + r() * 12, cls: 'hd-glint', d: `${3.5 + r() * 5}s`, l: `-${r() * 9}s`, o: '50% 50%' };
+      }
       const x = r() * w;
       return { n: 'sparkle' as Name, x, y: ground(x) + 6 + r() * 14, w: 14 + r() * 10, cls: 'hd-glint', d: `${4 + r() * 5}s`, l: `-${r() * 9}s`, o: '50% 50%' };
     });
@@ -230,6 +273,17 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
       // right: the snowman in his top hat, champagne on ice, party poppers
       if (h > 520) front.push(stand('nyBucket', rx - 92 * k, 100 * k, 10 * k), stand('nySnowman', rx + 10 * k, 160 * k, 12 * k), stand('nyPoppers', rx + 104 * k, 66 * k, -8 * k));
     }
+    if (gutter > 140 && variant === 'diwali') {
+      const k = Math.min(1.15, gutter / 320);
+      const lx = gutter / 2, rx = w - gutter / 2;
+      // a flower rangoli on the floor either side, the lamps and offerings standing on it
+      const rw = Math.min(gutter * 0.9, 320 * k), rh = hOf('dwRangoli', rw);
+      front.push({ n: 'dwRangoli', x: lx - rw / 2, y: h - rh * 0.62, w: rw, fx: F.obj }, { n: 'dwRangoli', x: rx - rw / 2, y: h - rh * 0.62, w: rw, flip: true, fx: F.obj });
+      // left: the tall brass lamp, the kalash, a row of diyas in front
+      front.push(stand('dwLamp', lx - 96 * k, 200 * k, -2 * k), stand('dwKalash', lx + 78 * k, 118 * k, -2 * k), stand('dwDiyas', lx - 6 * k, 60 * k, 20 * k));
+      // right: the lotus bowl, a plate of sweets, more diyas
+      if (h > 520) front.push(stand('dwLotus', rx - 74 * k, 92 * k, -6 * k), stand('dwSweets', rx + 92 * k, 80 * k, -4 * k), stand('dwDiyasB', rx + 4 * k, 50 * k, 20 * k));
+    }
     if (gutter > 140 && variant === 'christmas') {
       const th = Math.min(340, h * 0.42, (gutter - 24) / 0.76);
       if (th >= 170) front.push(stand('tree', gutter / 2, th, th * 0.06));
@@ -247,11 +301,12 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
     return { pieces, front, bank, glints };
   }, [w, h, top, corner, gutter, variant, F.light, F.snow, F.obj]);
 
-  const lamp = scene?.front.find((p) => p.n === 'slamp');
+  // what gives off light: a warm pool behind each, on Dusk only
+  const lamps = scene?.front.filter((p) => p.n === 'slamp' || p.n === 'dwLamp' || p.n === 'dwDiyas' || p.n === 'dwDiyasB' || p.n === 'dwLotus') ?? [];
   return (
     <div ref={box} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden>
       <style>{CSS}</style>
-      {w > 0 && <Snowfall w={w} h={h} dark={isDark} confetti={variant === 'newyear'} />}
+      {w > 0 && <Snowfall w={w} h={h} dark={isDark} kind={variant} />}
       {scene && (
         // Two layers, each its own compositor layer: the big static scene is
         // painted once; only the few moving stickers repaint. With one SVG,
@@ -263,8 +318,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
             <radialGradient id="hd-warm"><stop offset="0" stopColor="rgba(255,184,84,.3)" /><stop offset="1" stopColor="rgba(255,184,84,0)" /></radialGradient>
           </defs>
           {scene.pieces.filter((p) => !p.cls).map((p, i) => <Sticker key={`p${i}`} p={p} />)}
-          {/* a warm pool of light behind the lamp, on Dusk only */}
-          {isDark && lamp && <circle cx={lamp.x + lamp.w / 2} cy={lamp.y + hOf('slamp', lamp.w) * 0.2} r={lamp.w * 1.1} fill="url(#hd-warm)" />}
+          {isDark && lamps.map((p, i) => <circle key={`g${i}`} cx={p.x + p.w / 2} cy={p.y + hOf(p.n, p.w) * 0.2} r={Math.max(p.w * 0.62, hOf(p.n, p.w) * 0.6)} fill="url(#hd-warm)" />)}
           {scene.front.map((p, i) => <Sticker key={`f${i}`} p={p} />)}
           {/* the bank is drawn last, so feet and the tree's base sink into it */}
           {scene.bank.map((p, i) => <Sticker key={`b${i}`} p={p} />)}
@@ -287,7 +341,7 @@ export function HolidayDecor({ variant }: { variant: Variant }) {
  * battery, with half the flakes), paused
  * while the window is hidden, and not at all with reduced motion.
  */
-function Snowfall({ w, h, dark, confetti }: { w: number; h: number; dark: boolean; confetti: boolean }) {
+function Snowfall({ w, h, dark, kind }: { w: number; h: number; dark: boolean; kind: Variant }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -303,22 +357,24 @@ function Snowfall({ w, h, dark, confetti }: { w: number; h: number; dark: boolea
     const onVis = () => { cancelAnimationFrame(raf); if (!document.hidden && alive) raf = requestAnimationFrame(frame); };
     // On battery (not charging), half the flakes at 15fps.
     const battery = (navigator as Navigator & { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.().then((b) => !b.charging).catch(() => false) ?? Promise.resolve(false);
-    const extra: Name[] = confetti ? ['nyStar', 'nyFlakeGold', 'nyStreamGold', 'nyStreamBlue'] : [];
-    Promise.all([load('flakeC'), load('flakeB'), load('flakeA'), battery, ...extra.map(load)]).then(([s0, s1, s2, onBattery, ...gold]) => {
+    const extra: Name[] = kind === 'newyear' ? ['nyStar', 'nyFlakeGold', 'nyStreamGold', 'nyStreamBlue'] : [];
+    // Diwali: marigolds and white flowers drift down where snow would
+    const base: Name[] = kind === 'diwali' ? ['dwFlower', 'dwMariY', 'dwMariO'] : ['flakeC', 'flakeB', 'flakeA'];
+    Promise.all([load(base[0]), load(base[1]), load(base[2]), battery, ...extra.map(load)]).then(([s0, s1, s2, onBattery, ...gold]) => {
       if (!alive) return;
       const sprites = [s0, s1, s2];
       const golds = gold as HTMLImageElement[];
       const frameMs = onBattery ? 66 : 41;
       // [sprite, min size, max size, speed, opacity] per depth
       const depths = [[sprites[0], 6, 10, 16, 0.55], [sprites[1], 11, 15, 26, 0.75], [sprites[2], 17, 23, 40, 0.92]] as const;
-      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1));
+      const count = Math.round(Math.min(120, (w * h) / 15000) * (onBattery ? 0.5 : 1) * (kind === 'diwali' ? 0.45 : 1));
       type Fl = { x: number; y: number; d: number; s: number; vy: number; amp: number; f: number; ph: number; rot: number; vr: number; g?: HTMLImageElement };
       const make = (y: number): Fl => {
         const d = Math.random() < 0.55 ? 0 : Math.random() < 0.7 ? 1 : 2;
         const [, s0, s1, v] = depths[d];
         // New Year: about one in five is a gold star or a ribbon streamer, turning faster
         const g = golds.length && Math.random() < 0.2 ? golds[Math.floor(Math.random() * golds.length)] : undefined;
-        return { x: Math.random() * w, y, d, s: g ? 10 + Math.random() * 8 : s0 + Math.random() * (s1 - s0), vy: v * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22,
+        return { x: Math.random() * w, y, d, s: g ? 10 + Math.random() * 8 : (s0 + Math.random() * (s1 - s0)) * (kind === 'diwali' ? 1.25 : 1), vy: v * (0.8 + Math.random() * 0.4), amp: 8 + Math.random() * 22,
           f: 0.25 + Math.random() * 0.5, ph: Math.random() * 6.3, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * (g ? 2.4 : 0.7), g };
       };
       const flakes = Array.from({ length: count }, () => make(Math.random() * h));
@@ -344,7 +400,7 @@ function Snowfall({ w, h, dark, confetti }: { w: number; h: number; dark: boolea
     });
     document.addEventListener('visibilitychange', onVis);
     return () => { alive = false; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); };
-  }, [w, h, dark, confetti]);
+  }, [w, h, dark, kind]);
   return <canvas ref={ref} className="absolute inset-0" style={{ width: w, height: h, willChange: 'transform' }} />;
 }
 
