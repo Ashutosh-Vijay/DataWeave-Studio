@@ -98,6 +98,25 @@ describe('currentSeason — the fixed dates', () => {
   });
 });
 
+describe('currentSeason — Chinese New Year', () => {
+  // From a looked-up table: 6 February 2027, 26 January 2028, 13 February 2029.
+  it('covers the eve and the first three days', () => {
+    expect(on('2027-02-05')?.id).toBe('cny');
+    expect(on('2027-02-06')?.id).toBe('cny');
+    expect(on('2027-02-08')?.id).toBe('cny');
+    expect(on('2028-01-26')?.id).toBe('cny');
+    expect(on('2029-02-13')?.id).toBe('cny');
+    expect(on('2033-01-31')?.id).toBe('cny');
+  });
+
+  it('stops either side, follows the table, and ends with it', () => {
+    expect(on('2027-02-04')).toBeNull();
+    expect(on('2027-02-09')).toBeNull();
+    expect(on('2028-02-06')).toBeNull();
+    expect(on('2034-02-19')).toBeNull();
+  });
+});
+
 describe('currentSeason — Thanksgiving', () => {
   // The fourth Thursday of November: 26 November in 2026, 25 November in 2027.
   it('covers the day, the evening before and the Friday after', () => {
@@ -136,7 +155,7 @@ describe('the seasons themselves', () => {
       if (s) ids.add(s.id);
     }
     expect(ids).not.toContain('vampire');
-    expect(ids).toEqual(new Set(['newyear', 'holi', 'halloween', 'christmas', 'diwali', 'thanksgiving']));
+    expect(ids).toEqual(new Set(['newyear', 'holi', 'halloween', 'christmas', 'diwali', 'thanksgiving', 'cny']));
   });
 });
 

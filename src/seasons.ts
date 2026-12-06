@@ -58,6 +58,13 @@ export const SEASONS: Record<string, Season> = {
     effects: ['scarecrow', 'pumpkins', 'bats'],
     prefer: 'dark',
   },
+  cny: {
+    id: 'cny',
+    name: 'Chinese New Year',
+    greeting: 'Happy Lunar New Year',
+    accent: { hue: 28, chroma: 0.2 },
+    effects: ['diyas', 'sparks'],
+  },
   thanksgiving: {
     id: 'thanksgiving',
     name: 'Thanksgiving',
@@ -112,9 +119,18 @@ const HOLI: Record<number, string> = {
   2027: '03-22', 2028: '03-11', 2029: '03-01', 2030: '03-20',
 };
 
+/** Chinese New Year is lunisolar too. Same rule: a table, looked up (vclock,
+ *  chinatravel and chinahighlights agree on every row), never recalled. */
+const CNY: Record<number, string> = {
+  2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03',
+  2031: '01-23', 2032: '02-11', 2033: '01-31',
+};
+
 /** Days either side of the dated day that still count as the festival. */
 const DIWALI_WINDOW = { before: 2, after: 2 };
 const HOLI_WINDOW = { before: 1, after: 0 };
+// New Year's Eve (the reunion dinner) and the first three days.
+const CNY_WINDOW = { before: 1, after: 2 };
 
 function daysBetween(a: Date, b: Date): number {
   const dayA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
@@ -147,6 +163,7 @@ export function currentSeason(now: Date = new Date()): Season | null {
 
   if (inTableWindow(now, DIWALI, DIWALI_WINDOW)) return SEASONS.diwali;
   if (inTableWindow(now, HOLI, HOLI_WINDOW)) return SEASONS.holi;
+  if (inTableWindow(now, CNY, CNY_WINDOW)) return SEASONS.cny;
 
   // Fixed dates. Halloween runs the last week of October; Christmas the week
   // around the day itself; New Year straddles the year boundary, which is why
