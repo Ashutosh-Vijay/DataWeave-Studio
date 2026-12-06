@@ -4,11 +4,13 @@ All notable changes to DataWeave Studio for VS Code.
 
 ## [Unreleased]
 
-- **Fixes.** Compare: with Ignore IDs on, your edits are kept. Before, Copy gave the text from before the edit and switching Ignore IDs off undid it. With Wrap on, the left side wraps too, instead of only the right.
-- **Fixes.** Leaving a tool (Encrypt / Decrypt, Secure Properties, Config encryption, Compare, Mule log, Flow Designer, Java tester, Upgrade check) and coming back no longer clears it. What you typed is still there until the app closes.
+- **Festivals, painted.** On Christmas, New Year, Diwali, Holi, Halloween, Thanksgiving, Chinese New Year and Valentine's Day, the startup screen and the start screen dress up with painted decorations: a garland across the top, a scene in each corner (a tree with Santa beside it, lamps on a rangoli, a haunted house in the fog) and snow, petals or leaves falling behind the cards. The status bar gets a few small ones. Thanksgiving, Chinese New Year and Valentine's Day are new. Nothing is drawn over an editor, and Settings → Appearance turns it off or picks one for any day.
 - **Encrypt / Decrypt: computed input, saved keys and setup files.** Tick Compute with DataWeave to encrypt what an expression returns, like `"id:secret:" ++ (now() as Number {unit: "seconds"})` for a fresh timestamp. The secret key can be saved to your OS keychain and picked by name. Ctrl+S saves the settings, input and key name to a file; Open and Recent bring it back.
-- **Fixes.** An AI assistant can pass the payload, `vars` and `attributes` as plain JSON (an object or array) instead of a JSON string. Before, that common call failed with a type error.
-- **Fixes.** A script your AI assistant runs through the MCP server can now use Mule's `p("key")` and `Mule::p("key")`, read from the `config` it passes, as the editor already did. Before, such a script failed with an unknown-function error.
+- **Fixes.**
+  - Leaving a tool (Encrypt / Decrypt, Secure Properties, Config encryption, Compare, Mule log, Flow Designer, Java tester, Upgrade check) and coming back no longer clears it. What you typed is still there until the app closes.
+  - Compare: with Ignore IDs on, your edits are kept. Before, Copy gave the text from before the edit and switching Ignore IDs off undid it. With Wrap on, the left side wraps too, instead of only the right.
+  - A script your AI assistant runs through the MCP server can use Mule's `p("key")` and `Mule::p("key")`, read from the `config` it passes, as the editor already did. Before, such a script failed with an unknown-function error.
+  - An AI assistant can pass the payload, `vars` and `attributes` as plain JSON (an object or array) instead of a JSON string. Before, that common call failed with a type error.
 
 ## 3.7.1 (2026-11-24)
 
