@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { currentSeason, activeSeason, SEASONS } from '../seasons';
+import { ROW } from '../components/HolidayDecor';
 
 /**
  * Date logic that only runs on a handful of days a year is the kind that stays
@@ -154,15 +155,11 @@ describe('currentSeason — Thanksgiving', () => {
 });
 
 describe('the seasons themselves', () => {
-  it('every season has a subject, not only weather', () => {
-    // The lesson from shipping Christmas as falling snow and no tree.
-    const FIGURES = ['tree', 'snowman', 'scarecrow', 'diyas', 'pumpkins', 'blood', 'gulal'];
-    for (const season of Object.values(SEASONS)) {
-      // Valentine's has no drawn effect at all: its subject is the painted welcome screen.
-      if (season.id === 'valentine') { expect(season.effects).toEqual([]); continue; }
-      expect(season.effects.length).toBeGreaterThan(0);
-      expect(season.effects.some((e) => FIGURES.includes(e))).toBe(true);
-    }
+  it('every season has its painted stickers', () => {
+    // The lesson from shipping Christmas as falling snow and no tree: a theme
+    // with no scene of its own must not be addable.
+    for (const id of Object.keys(SEASONS)) expect(ROW[id as keyof typeof ROW]?.length).toBeGreaterThan(2);
+    expect(Object.keys(ROW).sort()).toEqual(Object.keys(SEASONS).sort());
   });
 
   it('vampire is pin-only — it is a mood, not a date', () => {

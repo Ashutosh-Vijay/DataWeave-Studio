@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { pickRandomLoader } from './Loaders';
-import { SeasonalEffects } from './SeasonalEffects';
+import { HolidayDecor, Variant } from './HolidayDecor';
 import { activeSeason } from '../seasons';
 import { applyAccentVars } from '../accents';
 
@@ -256,7 +256,7 @@ export function SplashScreen({ isReady, hasError, onDismiss }: SplashScreenProps
       />
 
       {/* The festival, behind everything and over nothing. */}
-      {season && <SeasonalEffects variants={season.effects} intensity="full" />}
+      {season && <HolidayDecor variant={season.id as Variant} />}
 
       {/* Loader centerpiece */}
       <div className="relative" style={{ width: 280, height: 280 }}>
